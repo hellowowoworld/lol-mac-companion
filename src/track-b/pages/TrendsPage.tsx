@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, FormEvent } from "react";
 
-import { fetchLatestMatchIdForRiotId } from "../../core/providers/riot/riot.provider";
+import { fetchLatestMatchBundleForRiotId } from "../../core/providers/riot/riot.provider";
 import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
+import { collectInitialMatchSignals } from "../coaching/coaching.signals";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
+import {
+  mapRiotMatchToImportedMatchSummary,
+  mapRiotTimelineToTimelineAnalysisSummary,
+} from "../matches/riot-match.mapper";
 import {
   getMockRiotImportedMatchSummary,
   getMockRiotImportSignals,
@@ -24,6 +29,17 @@ type TrendCard = {
 };
 
 type RiotSmokeStatus = "idle" | "loading" | "success" | "empty" | "error";
+
+type RiotSmokeBundleResult = {
+  resolvedRiotId: string;
+  matchId: string;
+  championName: string;
+  role: string;
+  result: string;
+  participantsCount: number;
+  timelineFetched: boolean;
+  signalCount: number;
+};
 
 type CountableValue =
   | ConfidenceLevel
@@ -403,6 +419,17 @@ function buildTrendCards(records: PostGameReviewRecord[]): TrendCard[] {
   ];
 }
 
+function getPlayerParticipantId(
+  participantPuuids: string[],
+  playerPuuid: string,
+): number | null {
+  const participantIndex = participantPuuids.findIndex(
+    (participantPuuid) => participantPuuid === playerPuuid,
+  );
+
+  return participantIndex >= 0 ? participantIndex + 1 : null;
+}
+
 export function TrendsPage() {
   const [records, setRecords] = useState<PostGameReviewRecord[]>([]);
   const [riotGameName, setRiotGameName] = useState("");
@@ -411,34 +438,62 @@ export function TrendsPage() {
     useState<RiotPlatformRoute>("na1");
   const [riotSmokeStatus, setRiotSmokeStatus] =
     useState<RiotSmokeStatus>("idle");
-  const [latestMatchId, setLatestMatchId] = useState<string | null>(null);
+  const [riotSmokeResult, setRiotSmokeResult] =
+    useState<RiotSmokeBundleResult | null>(null);
   const [riotSmokeError, setRiotSmokeError] = useState("");
 
   useEffect(() => {
     setRecords(loadReviewRecords());
   }, []);
 
-  async function handleRiotSmokeSubmit(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleRiotSmokeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRiotSmokeStatus("loading");
-    setLatestMatchId(null);
+    setRiotSmokeResult(null);
     setRiotSmokeError("");
 
     try {
-      const matchId = await fetchLatestMatchIdForRiotId({
+      const bundle = await fetchLatestMatchBundleForRiotId({
         gameName: riotGameName,
         tagLine: riotTagLine,
         platformRoute: riotPlatformRoute,
       });
 
-      if (!matchId) {
+      if (!bundle.matchId || !bundle.match) {
         setRiotSmokeStatus("empty");
         return;
       }
 
-      setLatestMatchId(matchId);
+      const mappedMatch = mapRiotMatchToImportedMatchSummary(
+        bundle.match,
+        bundle.account.puuid,
+      );
+      const playerParticipantId = getPlayerParticipantId(
+        bundle.match.metadata.participants,
+        bundle.account.puuid,
+      );
+      const mappedTimeline =
+        bundle.timeline && playerParticipantId
+          ? mapRiotTimelineToTimelineAnalysisSummary(
+              bundle.timeline,
+              bundle.matchId,
+              playerParticipantId,
+            )
+          : undefined;
+      const signals = mappedTimeline
+        ? collectInitialMatchSignals(mappedMatch, undefined, mappedTimeline)
+        : collectInitialMatchSignals(mappedMatch);
+
+      setRiotSmokeResult({
+        resolvedRiotId: `${bundle.account.gameName}#${bundle.account.tagLine}`,
+        matchId: bundle.matchId,
+        championName: mappedMatch.player.championName,
+        role: mappedMatch.player.role,
+        result: mappedMatch.player.result,
+        participantsCount: mappedMatch.participants.length,
+        timelineFetched: Boolean(bundle.timeline),
+        signalCount: signals.length,
+      });
       setRiotSmokeStatus("success");
     } catch (error) {
       setRiotSmokeError(
@@ -651,12 +706,49 @@ export function TrendsPage() {
           >
             {riotSmokeStatus === "loading"
               ? "Fetching..."
-              : "Fetch latest match ID"}
+              : "Fetch latest match bundle"}
           </button>
         </form>
 
-        {riotSmokeStatus === "success" && latestMatchId ? (
-          <p style={styles.smokeResult}>Latest match ID: {latestMatchId}</p>
+        {riotSmokeStatus === "success" && riotSmokeResult ? (
+          <div style={styles.cardGrid} aria-label="Riot API smoke result">
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Riot ID resolved</h3>
+              <p style={styles.cardValue}>{riotSmokeResult.resolvedRiotId}</p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Latest match ID</h3>
+              <p style={styles.smokeResult}>{riotSmokeResult.matchId}</p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Champion</h3>
+              <p style={styles.cardValue}>{riotSmokeResult.championName}</p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Role</h3>
+              <p style={styles.cardValue}>{riotSmokeResult.role}</p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Result</h3>
+              <p style={styles.cardValue}>{riotSmokeResult.result}</p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Participants</h3>
+              <p style={styles.cardValue}>
+                {riotSmokeResult.participantsCount}
+              </p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Timeline fetched</h3>
+              <p style={styles.cardValue}>
+                {riotSmokeResult.timelineFetched ? "Yes" : "No"}
+              </p>
+            </article>
+            <article style={styles.signalCard}>
+              <h3 style={styles.cardTitle}>Generated signals</h3>
+              <p style={styles.cardValue}>{riotSmokeResult.signalCount}</p>
+            </article>
+          </div>
         ) : null}
         {riotSmokeStatus === "empty" ? (
           <p style={styles.smokeResult}>No recent match found</p>

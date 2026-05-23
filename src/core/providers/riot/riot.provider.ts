@@ -8,7 +8,9 @@ import {
 } from "./riot.config";
 import type {
   RiotAccountDto,
+  RiotMatchDto,
   RiotMatchListResponse,
+  RiotTimelineDto,
 } from "./riot-api.types";
 
 type ResolveRiotAccountParams = {
@@ -23,10 +25,33 @@ type FetchRecentMatchIdsParams = {
   count?: number;
 };
 
+type FetchRiotMatchParams = {
+  matchId: string;
+  regionalRoute: RiotRegionalRoute;
+};
+
+type FetchRiotTimelineParams = {
+  matchId: string;
+  regionalRoute: RiotRegionalRoute;
+};
+
 type FetchLatestMatchIdForRiotIdParams = {
   gameName: string;
   tagLine: string;
   platformRoute: RiotPlatformRoute;
+};
+
+type FetchLatestMatchBundleForRiotIdParams = {
+  gameName: string;
+  tagLine: string;
+  platformRoute: RiotPlatformRoute;
+};
+
+type FetchLatestMatchBundleForRiotIdResult = {
+  account: RiotAccountDto;
+  matchId: string | null;
+  match?: RiotMatchDto;
+  timeline?: RiotTimelineDto;
 };
 
 const MISSING_RIOT_API_KEY_MESSAGE =
@@ -91,6 +116,28 @@ export async function fetchRecentMatchIds(
   return fetchRiotJson<RiotMatchListResponse>(url, "fetch recent match IDs");
 }
 
+export async function fetchRiotMatch(
+  params: FetchRiotMatchParams,
+): Promise<RiotMatchDto> {
+  const encodedMatchId = encodeURIComponent(params.matchId);
+  const url = `${getRegionalApiBaseUrl(
+    params.regionalRoute,
+  )}/lol/match/v5/matches/${encodedMatchId}`;
+
+  return fetchRiotJson<RiotMatchDto>(url, "fetch Riot match");
+}
+
+export async function fetchRiotTimeline(
+  params: FetchRiotTimelineParams,
+): Promise<RiotTimelineDto> {
+  const encodedMatchId = encodeURIComponent(params.matchId);
+  const url = `${getRegionalApiBaseUrl(
+    params.regionalRoute,
+  )}/lol/match/v5/matches/${encodedMatchId}/timeline`;
+
+  return fetchRiotJson<RiotTimelineDto>(url, "fetch Riot timeline");
+}
+
 export async function fetchLatestMatchIdForRiotId(
   params: FetchLatestMatchIdForRiotIdParams,
 ): Promise<string | null> {
@@ -107,4 +154,41 @@ export async function fetchLatestMatchIdForRiotId(
   });
 
   return matchIds[0] ?? null;
+}
+
+export async function fetchLatestMatchBundleForRiotId(
+  params: FetchLatestMatchBundleForRiotIdParams,
+): Promise<FetchLatestMatchBundleForRiotIdResult> {
+  const regionalRoute = getRegionalRouteForPlatform(params.platformRoute);
+  const account = await resolveRiotAccount({
+    gameName: params.gameName,
+    tagLine: params.tagLine,
+    regionalRoute,
+  });
+  const matchIds = await fetchRecentMatchIds({
+    puuid: account.puuid,
+    regionalRoute,
+    count: 1,
+  });
+  const matchId = matchIds[0] ?? null;
+
+  if (!matchId) {
+    return { account, matchId: null };
+  }
+
+  const match = await fetchRiotMatch({ matchId, regionalRoute });
+  let timeline: RiotTimelineDto | undefined;
+
+  try {
+    timeline = await fetchRiotTimeline({ matchId, regionalRoute });
+  } catch {
+    timeline = undefined;
+  }
+
+  return {
+    account,
+    matchId,
+    match,
+    timeline,
+  };
 }
