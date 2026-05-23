@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 
-import { fetchLatestMatchBundleForRiotId } from "../../core/providers/riot/riot.provider";
 import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
-import { collectInitialMatchSignals } from "../coaching/coaching.signals";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
-import {
-  mapRiotMatchToImportedMatchSummary,
-  mapRiotTimelineToTimelineAnalysisSummary,
-} from "../matches/riot-match.mapper";
+import { importLatestMatchSignalBundleForRiotId } from "../matches/match-import.service";
+import type { ImportedMatchSignalBundle } from "../matches/match-import.service";
 import {
   getMockRiotImportedMatchSummary,
   getMockRiotImportSignals,
@@ -29,17 +25,6 @@ type TrendCard = {
 };
 
 type RiotSmokeStatus = "idle" | "loading" | "success" | "empty" | "error";
-
-type RiotSmokeBundleResult = {
-  resolvedRiotId: string;
-  matchId: string;
-  championName: string;
-  role: string;
-  result: string;
-  participantsCount: number;
-  timelineFetched: boolean;
-  signalCount: number;
-};
 
 type CountableValue =
   | ConfidenceLevel
@@ -419,17 +404,6 @@ function buildTrendCards(records: PostGameReviewRecord[]): TrendCard[] {
   ];
 }
 
-function getPlayerParticipantId(
-  participantPuuids: string[],
-  playerPuuid: string,
-): number | null {
-  const participantIndex = participantPuuids.findIndex(
-    (participantPuuid) => participantPuuid === playerPuuid,
-  );
-
-  return participantIndex >= 0 ? participantIndex + 1 : null;
-}
-
 export function TrendsPage() {
   const [records, setRecords] = useState<PostGameReviewRecord[]>([]);
   const [riotGameName, setRiotGameName] = useState("");
@@ -439,7 +413,7 @@ export function TrendsPage() {
   const [riotSmokeStatus, setRiotSmokeStatus] =
     useState<RiotSmokeStatus>("idle");
   const [riotSmokeResult, setRiotSmokeResult] =
-    useState<RiotSmokeBundleResult | null>(null);
+    useState<ImportedMatchSignalBundle | null>(null);
   const [riotSmokeError, setRiotSmokeError] = useState("");
 
   useEffect(() => {
@@ -453,47 +427,19 @@ export function TrendsPage() {
     setRiotSmokeError("");
 
     try {
-      const bundle = await fetchLatestMatchBundleForRiotId({
+      const bundle = await importLatestMatchSignalBundleForRiotId({
         gameName: riotGameName,
         tagLine: riotTagLine,
         platformRoute: riotPlatformRoute,
       });
 
       if (!bundle.matchId || !bundle.match) {
+        setRiotSmokeResult(bundle);
         setRiotSmokeStatus("empty");
         return;
       }
 
-      const mappedMatch = mapRiotMatchToImportedMatchSummary(
-        bundle.match,
-        bundle.account.puuid,
-      );
-      const playerParticipantId = getPlayerParticipantId(
-        bundle.match.metadata.participants,
-        bundle.account.puuid,
-      );
-      const mappedTimeline =
-        bundle.timeline && playerParticipantId
-          ? mapRiotTimelineToTimelineAnalysisSummary(
-              bundle.timeline,
-              bundle.matchId,
-              playerParticipantId,
-            )
-          : undefined;
-      const signals = mappedTimeline
-        ? collectInitialMatchSignals(mappedMatch, undefined, mappedTimeline)
-        : collectInitialMatchSignals(mappedMatch);
-
-      setRiotSmokeResult({
-        resolvedRiotId: `${bundle.account.gameName}#${bundle.account.tagLine}`,
-        matchId: bundle.matchId,
-        championName: mappedMatch.player.championName,
-        role: mappedMatch.player.role,
-        result: mappedMatch.player.result,
-        participantsCount: mappedMatch.participants.length,
-        timelineFetched: Boolean(bundle.timeline),
-        signalCount: signals.length,
-      });
+      setRiotSmokeResult(bundle);
       setRiotSmokeStatus("success");
     } catch (error) {
       setRiotSmokeError(
@@ -510,6 +456,7 @@ export function TrendsPage() {
   const trendCards = hasEnoughRecordsForWeakTrends
     ? buildTrendCards(records)
     : [];
+  const riotSmokeMatch = riotSmokeResult?.match;
 
   return (
     <main style={styles.page}>
@@ -710,11 +657,11 @@ export function TrendsPage() {
           </button>
         </form>
 
-        {riotSmokeStatus === "success" && riotSmokeResult ? (
+        {riotSmokeStatus === "success" && riotSmokeResult && riotSmokeMatch ? (
           <div style={styles.cardGrid} aria-label="Riot API smoke result">
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Riot ID resolved</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.resolvedRiotId}</p>
+              <p style={styles.cardValue}>{riotSmokeResult.accountRiotId}</p>
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Latest match ID</h3>
@@ -722,20 +669,22 @@ export function TrendsPage() {
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Champion</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.championName}</p>
+              <p style={styles.cardValue}>
+                {riotSmokeMatch.player.championName}
+              </p>
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Role</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.role}</p>
+              <p style={styles.cardValue}>{riotSmokeMatch.player.role}</p>
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Result</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.result}</p>
+              <p style={styles.cardValue}>{riotSmokeMatch.player.result}</p>
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Participants</h3>
               <p style={styles.cardValue}>
-                {riotSmokeResult.participantsCount}
+                {riotSmokeMatch.participants.length}
               </p>
             </article>
             <article style={styles.signalCard}>
@@ -746,7 +695,7 @@ export function TrendsPage() {
             </article>
             <article style={styles.signalCard}>
               <h3 style={styles.cardTitle}>Generated signals</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.signalCount}</p>
+              <p style={styles.cardValue}>{riotSmokeResult.signals.length}</p>
             </article>
           </div>
         ) : null}
