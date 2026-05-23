@@ -4,6 +4,7 @@ import type {
   ImportedMatchSummary,
   PlayerBenchmarkSnapshot,
 } from "./match-analysis.types";
+import type { TimelineAnalysisSummary } from "./timeline-analysis.types";
 
 export const roughLossImportedMatch: ImportedMatchSummary = {
   matchId: "MOCK-LOSS-001",
@@ -160,6 +161,164 @@ export const roughLossImportedMatch: ImportedMatchSummary = {
   },
 };
 
+export const roughLossTimelineSummary: TimelineAnalysisSummary = {
+  matchId: roughLossImportedMatch.matchId,
+  playerParticipantId: 3,
+  playerTimeline: {
+    participantId: 3,
+    deaths: [
+      {
+        timestampSeconds: 660,
+        phase: "early",
+        victimParticipantId: 3,
+        killerParticipantId: 8,
+        assistingParticipantIds: [7],
+        region: "river",
+        nearbyObjectiveType: "dragon",
+        secondsBeforeObjective: 40,
+        notes: ["Mock death before second dragon setup."],
+      },
+      {
+        timestampSeconds: 1185,
+        phase: "mid",
+        victimParticipantId: 3,
+        killerParticipantId: 7,
+        assistingParticipantIds: [8, 10],
+        region: "baron_pit",
+        nearbyObjectiveType: "baron",
+        secondsBeforeObjective: 75,
+        notes: ["Mock death before first baron attempt."],
+      },
+      {
+        timestampSeconds: 1490,
+        phase: "late",
+        victimParticipantId: 3,
+        killerParticipantId: 9,
+        assistingParticipantIds: [10],
+        region: "mid_lane",
+        notes: ["Mock death without nearby objective timing."],
+      },
+    ],
+    objectiveEvents: [
+      {
+        timestampSeconds: 700,
+        objectiveType: "dragon",
+        teamSide: "red",
+        participantIdsInvolved: [7, 8, 9, 10],
+        region: "dragon_pit",
+      },
+      {
+        timestampSeconds: 860,
+        objectiveType: "herald",
+        teamSide: "red",
+        participantIdsInvolved: [6, 7, 8],
+        region: "baron_pit",
+      },
+      {
+        timestampSeconds: 1260,
+        objectiveType: "baron",
+        teamSide: "red",
+        participantIdsInvolved: [6, 7, 8, 9, 10],
+        region: "baron_pit",
+      },
+    ],
+    frameAt10: {
+      timestampSeconds: 600,
+      participantId: 3,
+      totalGold: 3600,
+      currentGold: 850,
+      xp: 5100,
+      level: 8,
+      minionsKilled: 68,
+      jungleMinionsKilled: 0,
+      position: {
+        x: 7200,
+        y: 7300,
+        region: "mid_lane",
+      },
+    },
+    frameAt15: {
+      timestampSeconds: 900,
+      participantId: 3,
+      totalGold: 5300,
+      currentGold: 500,
+      xp: 7200,
+      level: 10,
+      minionsKilled: 96,
+      jungleMinionsKilled: 0,
+      position: {
+        x: 9200,
+        y: 4100,
+        region: "river",
+      },
+    },
+    frameAt20: {
+      timestampSeconds: 1200,
+      participantId: 3,
+      totalGold: 7200,
+      currentGold: 1100,
+      xp: 9100,
+      level: 12,
+      minionsKilled: 119,
+      jungleMinionsKilled: 0,
+      position: {
+        x: 5200,
+        y: 10400,
+        region: "baron_pit",
+      },
+    },
+  },
+  allDeathEvents: [
+    {
+      timestampSeconds: 660,
+      phase: "early",
+      victimParticipantId: 3,
+      killerParticipantId: 8,
+      assistingParticipantIds: [7],
+      region: "river",
+      nearbyObjectiveType: "dragon",
+      secondsBeforeObjective: 40,
+    },
+    {
+      timestampSeconds: 1185,
+      phase: "mid",
+      victimParticipantId: 3,
+      killerParticipantId: 7,
+      assistingParticipantIds: [8, 10],
+      region: "baron_pit",
+      nearbyObjectiveType: "baron",
+      secondsBeforeObjective: 75,
+    },
+  ],
+  allObjectiveEvents: [
+    {
+      timestampSeconds: 700,
+      objectiveType: "dragon",
+      teamSide: "red",
+      participantIdsInvolved: [7, 8, 9, 10],
+      region: "dragon_pit",
+    },
+    {
+      timestampSeconds: 860,
+      objectiveType: "herald",
+      teamSide: "red",
+      participantIdsInvolved: [6, 7, 8],
+      region: "baron_pit",
+    },
+    {
+      timestampSeconds: 1260,
+      objectiveType: "baron",
+      teamSide: "red",
+      participantIdsInvolved: [6, 7, 8, 9, 10],
+      region: "baron_pit",
+    },
+  ],
+  dataLimitations: [
+    "Mock normalized timeline data for local signal preview only.",
+    "Region and nearby objective context are hand-authored approximations.",
+  ],
+};
+
 export const cleanWinImportedMatch: ImportedMatchSummary = {
   matchId: "MOCK-WIN-001",
   gameCreation: "2026-05-23T13:00:00.000Z",
@@ -234,8 +393,9 @@ export const ahriChampionBenchmark: PlayerBenchmarkSnapshot = {
 };
 
 export function getMockCoachingSignals(): MatchAnalysisSignal[] {
-  return collectInitialMatchSignals(roughLossImportedMatch, [
-    roleSpecificMidBenchmark,
-    ahriChampionBenchmark,
-  ]);
+  return collectInitialMatchSignals(
+    roughLossImportedMatch,
+    [roleSpecificMidBenchmark, ahriChampionBenchmark],
+    roughLossTimelineSummary,
+  );
 }
