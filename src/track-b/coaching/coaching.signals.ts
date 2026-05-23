@@ -3,6 +3,7 @@ import type {
   MatchParticipant,
   PlayerBenchmarkSnapshot,
 } from "./match-analysis.types";
+import type { TimelineAnalysisSummary } from "./timeline-analysis.types";
 import type { CoachingEvidence, MatchAnalysisSignal } from "./coaching.types";
 
 type SignalSeverity = MatchAnalysisSignal["severity"];
@@ -384,9 +385,70 @@ export function detectKillParticipationSignal(
   };
 }
 
+export function detectPreObjectiveDeathSignal(
+  match: ImportedMatchSummary,
+  timeline: TimelineAnalysisSummary,
+): MatchAnalysisSignal | null {
+  const preObjectiveDeaths = timeline.playerTimeline.deaths.filter(
+    (death) =>
+      death.secondsBeforeObjective !== undefined &&
+      death.secondsBeforeObjective >= 0 &&
+      death.secondsBeforeObjective <= 90,
+  );
+
+  if (preObjectiveDeaths.length === 0) {
+    return null;
+  }
+
+  const evidence = preObjectiveDeaths.map((death): CoachingEvidence => {
+    const objectiveText = death.nearbyObjectiveType
+      ? ` before ${death.nearbyObjectiveType}`
+      : " before an objective";
+
+    return {
+      source: "timeline",
+      label: "Player death before objective window",
+      detail: `The timeline shows a player death at ${death.timestampSeconds}s, ${death.secondsBeforeObjective}s${objectiveText}.`,
+      matchId: match.matchId,
+      timestamp: String(death.timestampSeconds),
+      relatedChampion: match.player.championName,
+      relatedRole: match.player.role,
+    };
+  });
+
+  const hasDeathWithin45Seconds = preObjectiveDeaths.some(
+    (death) =>
+      death.secondsBeforeObjective !== undefined &&
+      death.secondsBeforeObjective <= 45,
+  );
+  const severity: SignalSeverity =
+    preObjectiveDeaths.length >= 2
+      ? "major"
+      : hasDeathWithin45Seconds
+        ? "moderate"
+        : "minor";
+
+  return {
+    category: "objective_setup",
+    title: "Deaths before objective windows",
+    summary: `The timeline shows ${preObjectiveDeaths.length} player death${
+      preObjectiveDeaths.length === 1 ? "" : "s"
+    } within 90 seconds before an objective window.`,
+    evidence,
+    confidence: "medium",
+    severity,
+    dataLimitations: [
+      "Objective timing is measurable from normalized timeline data.",
+      "It does not prove the death caused the objective outcome.",
+      "It does not know team comms, hidden information, or whether the fight was intentionally forced.",
+    ],
+  };
+}
+
 export function collectInitialMatchSignals(
   match: ImportedMatchSummary,
   benchmarks?: PlayerBenchmarkSnapshot[],
+  timeline?: TimelineAnalysisSummary,
 ): MatchAnalysisSignal[] {
   const deathBenchmark = getBenchmarkForMetric(benchmarks, "averageDeaths");
   const farmingBenchmark =
@@ -406,6 +468,7 @@ export function collectInitialMatchSignals(
     detectFarmingGoldSignal(match, farmingBenchmark),
     detectVisionSignal(match, visionBenchmark),
     detectKillParticipationSignal(match, killParticipationBenchmark),
+    timeline ? detectPreObjectiveDeathSignal(match, timeline) : null,
   ]
     .filter((signal): signal is MatchAnalysisSignal => signal !== null)
     .sort(
