@@ -658,46 +658,113 @@ export function TrendsPage() {
         </form>
 
         {riotSmokeStatus === "success" && riotSmokeResult && riotSmokeMatch ? (
-          <div style={styles.cardGrid} aria-label="Riot API smoke result">
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Riot ID resolved</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.accountRiotId}</p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Latest match ID</h3>
-              <p style={styles.smokeResult}>{riotSmokeResult.matchId}</p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Champion</h3>
-              <p style={styles.cardValue}>
-                {riotSmokeMatch.player.championName}
-              </p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Role</h3>
-              <p style={styles.cardValue}>{riotSmokeMatch.player.role}</p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Result</h3>
-              <p style={styles.cardValue}>{riotSmokeMatch.player.result}</p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Participants</h3>
-              <p style={styles.cardValue}>
-                {riotSmokeMatch.participants.length}
-              </p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Timeline fetched</h3>
-              <p style={styles.cardValue}>
-                {riotSmokeResult.timelineFetched ? "Yes" : "No"}
-              </p>
-            </article>
-            <article style={styles.signalCard}>
-              <h3 style={styles.cardTitle}>Generated signals</h3>
-              <p style={styles.cardValue}>{riotSmokeResult.signals.length}</p>
-            </article>
-          </div>
+          <>
+            <div style={styles.cardGrid} aria-label="Riot API smoke result">
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Riot ID resolved</h3>
+                <p style={styles.cardValue}>{riotSmokeResult.accountRiotId}</p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Latest match ID</h3>
+                <p style={styles.smokeResult}>{riotSmokeResult.matchId}</p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Champion</h3>
+                <p style={styles.cardValue}>
+                  {riotSmokeMatch.player.championName}
+                </p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Role</h3>
+                <p style={styles.cardValue}>{riotSmokeMatch.player.role}</p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Result</h3>
+                <p style={styles.cardValue}>{riotSmokeMatch.player.result}</p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Participants</h3>
+                <p style={styles.cardValue}>
+                  {riotSmokeMatch.participants.length}
+                </p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Timeline fetched</h3>
+                <p style={styles.cardValue}>
+                  {riotSmokeResult.timelineFetched ? "Yes" : "No"}
+                </p>
+              </article>
+              <article style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Generated signals</h3>
+                <p style={styles.cardValue}>{riotSmokeResult.signals.length}</p>
+              </article>
+            </div>
+
+            <section
+              style={styles.futureCard}
+              aria-labelledby="riot-signal-details-title"
+            >
+              <header style={styles.sectionHeader}>
+                <h3 id="riot-signal-details-title" style={styles.futureTitle}>
+                  Generated signal details (dev-only)
+                </h3>
+                <p style={styles.cardDescription}>
+                  Rule-based smoke output for development only. This is not
+                  final coaching.
+                </p>
+              </header>
+
+              {riotSmokeResult.signals.length === 0 ? (
+                <p style={styles.cardDescription}>
+                  No coaching signals generated from this match with the current
+                  rules.
+                </p>
+              ) : (
+                <ul style={styles.signalList}>
+                  {riotSmokeResult.signals.map((signal) => (
+                    <li
+                      key={`${signal.category}-${signal.title}`}
+                      style={styles.signalCard}
+                    >
+                      <h4 style={styles.cardTitle}>{signal.title}</h4>
+                      <div style={styles.signalMeta}>
+                        <span>Category: {signal.category}</span>
+                        <span>Severity: {signal.severity}</span>
+                        <span>Confidence: {signal.confidence}</span>
+                      </div>
+                      <p style={styles.cardDescription}>{signal.summary}</p>
+
+                      <div>
+                        <p style={styles.status}>Evidence</p>
+                        <ul style={styles.futureList}>
+                          {signal.evidence.map((evidence) => (
+                            <li key={`${signal.title}-${evidence.label}`}>
+                              <strong>{evidence.label}:</strong>{" "}
+                              {evidence.detail}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {signal.dataLimitations &&
+                      signal.dataLimitations.length > 0 ? (
+                        <div>
+                          <p style={styles.status}>Data limitations</p>
+                          <ul style={styles.futureList}>
+                            {signal.dataLimitations.map((limitation) => (
+                              <li key={`${signal.title}-${limitation}`}>
+                                {limitation}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
         ) : null}
         {riotSmokeStatus === "empty" ? (
           <p style={styles.smokeResult}>No recent match found</p>
