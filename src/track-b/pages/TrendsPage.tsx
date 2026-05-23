@@ -4,6 +4,11 @@ import type { CSSProperties, FormEvent } from "react";
 import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
 import {
+  buildChampionSpecificBenchmark,
+  buildRecentPersonalBenchmark,
+  buildRoleSpecificBenchmark,
+} from "../matches/match-benchmarks";
+import {
   importLatestMatchSignalBundleForRiotId,
   importRecentMatchSignalBundlesForRiotId,
 } from "../matches/match-import.service";
@@ -502,6 +507,26 @@ export function TrendsPage() {
     : [];
   const riotSmokeMatch = riotSmokeResult?.match;
   const recentImportedMatchBundles = importedMatchBundles.slice(0, 5);
+  const importedMatches = importedMatchBundles
+    .map((bundle) => bundle.match)
+    .filter((match): match is NonNullable<typeof match> => match !== undefined);
+  const mostRecentImportedMatch = importedMatches[0];
+  const previousImportedMatches = importedMatches.slice(1);
+  const recentPersonalBenchmark = buildRecentPersonalBenchmark(
+    previousImportedMatches,
+  );
+  const roleSpecificBenchmark = mostRecentImportedMatch
+    ? buildRoleSpecificBenchmark(
+        previousImportedMatches,
+        mostRecentImportedMatch.player.role,
+      )
+    : null;
+  const championSpecificBenchmark = mostRecentImportedMatch
+    ? buildChampionSpecificBenchmark(
+        previousImportedMatches,
+        mostRecentImportedMatch.player.championName,
+      )
+    : null;
 
   return (
     <main style={styles.page}>
@@ -866,6 +891,77 @@ export function TrendsPage() {
         {riotSmokeStatus === "error" ? (
           <p style={styles.smokeError}>{riotSmokeError}</p>
         ) : null}
+      </section>
+
+      <section
+        style={styles.devPreview}
+        aria-labelledby="benchmark-status-title"
+      >
+        <header style={styles.sectionHeader}>
+          <h2 id="benchmark-status-title" style={styles.sectionTitle}>
+            Local benchmark status
+          </h2>
+          <p style={styles.cardDescription}>
+            Benchmarks are based only on local imported match history, not
+            rank/global data.
+          </p>
+        </header>
+
+        <div style={styles.cardGrid}>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Total imported matches</h3>
+            <p style={styles.cardValue}>{importedMatches.length}</p>
+            <p style={styles.cardDescription}>
+              Local prototype records available for future signal comparisons.
+            </p>
+          </article>
+
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Last 10 personal benchmark</h3>
+            <p style={styles.cardValue}>
+              {recentPersonalBenchmark ? "Available" : "Unavailable"}
+            </p>
+            <p style={styles.cardDescription}>
+              {recentPersonalBenchmark
+                ? `Sample size: ${recentPersonalBenchmark.sampleSize}`
+                : "Needs at least 3 previous imported matches"}
+            </p>
+          </article>
+
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Role-specific benchmark</h3>
+            <p style={styles.cardValue}>
+              {roleSpecificBenchmark ? "Available" : "Unavailable"}
+            </p>
+            <p style={styles.cardDescription}>
+              {mostRecentImportedMatch
+                ? `Reference role: ${mostRecentImportedMatch.player.role}`
+                : "Import at least one match to choose a reference role."}
+            </p>
+            <p style={styles.cardDescription}>
+              {roleSpecificBenchmark
+                ? `Sample size: ${roleSpecificBenchmark.sampleSize}`
+                : "Needs at least 3 previous imported matches"}
+            </p>
+          </article>
+
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Champion-specific benchmark</h3>
+            <p style={styles.cardValue}>
+              {championSpecificBenchmark ? "Available" : "Unavailable"}
+            </p>
+            <p style={styles.cardDescription}>
+              {mostRecentImportedMatch
+                ? `Reference champion: ${mostRecentImportedMatch.player.championName}`
+                : "Import at least one match to choose a reference champion."}
+            </p>
+            <p style={styles.cardDescription}>
+              {championSpecificBenchmark
+                ? `Sample size: ${championSpecificBenchmark.sampleSize}`
+                : "Needs at least 3 previous imported matches"}
+            </p>
+          </article>
+        </div>
       </section>
 
       <section style={styles.devPreview} aria-labelledby="import-history-title">
