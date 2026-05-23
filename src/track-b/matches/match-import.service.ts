@@ -8,6 +8,7 @@ import {
   mapRiotMatchToImportedMatchSummary,
   mapRiotTimelineToTimelineAnalysisSummary,
 } from "./riot-match.mapper";
+import { prependImportedMatchBundle } from "./match-import.storage";
 
 export type ImportedMatchSignalBundle = {
   accountRiotId: string;
@@ -77,7 +78,7 @@ export async function importLatestMatchSignalBundleForRiotId(
     ? collectInitialMatchSignals(match, undefined, timeline)
     : collectInitialMatchSignals(match);
 
-  return {
+  const importedMatchSignalBundle = {
     accountRiotId,
     matchId: latestMatchBundle.matchId,
     match,
@@ -85,4 +86,8 @@ export async function importLatestMatchSignalBundleForRiotId(
     signals,
     timelineFetched: Boolean(latestMatchBundle.timeline),
   };
+
+  prependImportedMatchBundle(importedMatchSignalBundle);
+
+  return importedMatchSignalBundle;
 }

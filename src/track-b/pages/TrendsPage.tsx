@@ -5,6 +5,7 @@ import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
 import { importLatestMatchSignalBundleForRiotId } from "../matches/match-import.service";
 import type { ImportedMatchSignalBundle } from "../matches/match-import.service";
+import { loadImportedMatchBundles } from "../matches/match-import.storage";
 import {
   getMockRiotImportedMatchSummary,
   getMockRiotImportSignals,
@@ -406,6 +407,9 @@ function buildTrendCards(records: PostGameReviewRecord[]): TrendCard[] {
 
 export function TrendsPage() {
   const [records, setRecords] = useState<PostGameReviewRecord[]>([]);
+  const [importedMatchBundles, setImportedMatchBundles] = useState<
+    ImportedMatchSignalBundle[]
+  >([]);
   const [riotGameName, setRiotGameName] = useState("");
   const [riotTagLine, setRiotTagLine] = useState("");
   const [riotPlatformRoute, setRiotPlatformRoute] =
@@ -418,6 +422,7 @@ export function TrendsPage() {
 
   useEffect(() => {
     setRecords(loadReviewRecords());
+    setImportedMatchBundles(loadImportedMatchBundles());
   }, []);
 
   async function handleRiotSmokeSubmit(event: FormEvent<HTMLFormElement>) {
@@ -440,6 +445,7 @@ export function TrendsPage() {
       }
 
       setRiotSmokeResult(bundle);
+      setImportedMatchBundles(loadImportedMatchBundles());
       setRiotSmokeStatus("success");
     } catch (error) {
       setRiotSmokeError(
@@ -457,6 +463,7 @@ export function TrendsPage() {
     ? buildTrendCards(records)
     : [];
   const riotSmokeMatch = riotSmokeResult?.match;
+  const recentImportedMatchBundles = importedMatchBundles.slice(0, 5);
 
   return (
     <main style={styles.page}>
@@ -772,6 +779,44 @@ export function TrendsPage() {
         {riotSmokeStatus === "error" ? (
           <p style={styles.smokeError}>{riotSmokeError}</p>
         ) : null}
+      </section>
+
+      <section style={styles.devPreview} aria-labelledby="import-history-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="import-history-title" style={styles.sectionTitle}>
+            Imported match history
+          </h2>
+          <p style={styles.cardDescription}>
+            Local prototype storage for imported Riot match signal bundles. This
+            is not final coaching history yet.
+          </p>
+        </header>
+
+        {recentImportedMatchBundles.length === 0 ? (
+          <p style={styles.cardDescription}>
+            No imported match bundles stored locally yet.
+          </p>
+        ) : (
+          <div style={styles.cardGrid}>
+            {recentImportedMatchBundles.map((bundle) => (
+              <article key={bundle.matchId ?? bundle.accountRiotId} style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>Match ID</h3>
+                <p style={styles.smokeResult}>{bundle.matchId}</p>
+                <div style={styles.signalMeta}>
+                  <span>
+                    Champion: {bundle.match?.player.championName ?? "Unknown"}
+                  </span>
+                  <span>Role: {bundle.match?.player.role ?? "Unknown"}</span>
+                  <span>
+                    Result: {bundle.match?.player.result ?? "Unknown"}
+                  </span>
+                  <span>Signals: {bundle.signals.length}</span>
+                </div>
+                <span style={styles.status}>Stored locally</span>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <p style={styles.note}>
