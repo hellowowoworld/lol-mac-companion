@@ -3,8 +3,14 @@ import type { CSSProperties, FormEvent } from "react";
 
 import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
-import { importLatestMatchSignalBundleForRiotId } from "../matches/match-import.service";
-import type { ImportedMatchSignalBundle } from "../matches/match-import.service";
+import {
+  importLatestMatchSignalBundleForRiotId,
+  importRecentMatchSignalBundlesForRiotId,
+} from "../matches/match-import.service";
+import type {
+  ImportedMatchSignalBundle,
+  ImportRecentMatchSignalBundlesResult,
+} from "../matches/match-import.service";
 import { loadImportedMatchBundles } from "../matches/match-import.storage";
 import {
   getMockRiotImportedMatchSummary,
@@ -26,6 +32,7 @@ type TrendCard = {
 };
 
 type RiotSmokeStatus = "idle" | "loading" | "success" | "empty" | "error";
+type RiotBatchImportStatus = "idle" | "loading" | "success" | "error";
 
 type CountableValue =
   | ConfidenceLevel
@@ -419,6 +426,11 @@ export function TrendsPage() {
   const [riotSmokeResult, setRiotSmokeResult] =
     useState<ImportedMatchSignalBundle | null>(null);
   const [riotSmokeError, setRiotSmokeError] = useState("");
+  const [riotBatchImportStatus, setRiotBatchImportStatus] =
+    useState<RiotBatchImportStatus>("idle");
+  const [riotBatchImportResult, setRiotBatchImportResult] =
+    useState<ImportRecentMatchSignalBundlesResult | null>(null);
+  const [riotBatchImportError, setRiotBatchImportError] = useState("");
 
   useEffect(() => {
     setRecords(loadReviewRecords());
@@ -454,6 +466,32 @@ export function TrendsPage() {
           : "Riot API smoke test failed for an unknown reason.",
       );
       setRiotSmokeStatus("error");
+    }
+  }
+
+  async function handleRiotBatchImportClick() {
+    setRiotBatchImportStatus("loading");
+    setRiotBatchImportResult(null);
+    setRiotBatchImportError("");
+
+    try {
+      const result = await importRecentMatchSignalBundlesForRiotId({
+        gameName: riotGameName,
+        tagLine: riotTagLine,
+        platformRoute: riotPlatformRoute,
+        count: 10,
+      });
+
+      setRiotBatchImportResult(result);
+      setImportedMatchBundles(loadImportedMatchBundles());
+      setRiotBatchImportStatus("success");
+    } catch (error) {
+      setRiotBatchImportError(
+        error instanceof Error
+          ? error.message
+          : "Riot batch import failed for an unknown reason.",
+      );
+      setRiotBatchImportStatus("error");
     }
   }
 
@@ -662,7 +700,56 @@ export function TrendsPage() {
               ? "Fetching..."
               : "Fetch latest match bundle"}
           </button>
+
+          <button
+            type="button"
+            style={{
+              ...styles.button,
+              ...(riotBatchImportStatus === "loading"
+                ? styles.buttonDisabled
+                : {}),
+            }}
+            disabled={riotBatchImportStatus === "loading"}
+            onClick={handleRiotBatchImportClick}
+          >
+            {riotBatchImportStatus === "loading"
+              ? "Importing..."
+              : "Import last 10 matches"}
+          </button>
         </form>
+
+        {riotBatchImportStatus === "success" && riotBatchImportResult ? (
+          <section
+            style={styles.futureCard}
+            aria-labelledby="riot-batch-import-title"
+          >
+            <header style={styles.sectionHeader}>
+              <h3 id="riot-batch-import-title" style={styles.futureTitle}>
+                Recent match import summary (dev-only)
+              </h3>
+              <p style={styles.cardDescription}>
+                Sequential local prototype import. This is not final product
+                UX or background sync.
+              </p>
+            </header>
+            <div style={styles.signalMeta}>
+              <span>Requested: {riotBatchImportResult.requestedCount}</span>
+              <span>Imported: {riotBatchImportResult.importedCount}</span>
+              <span>Skipped: {riotBatchImportResult.skippedCount}</span>
+              <span>Failed: {riotBatchImportResult.failedCount}</span>
+            </div>
+            {riotBatchImportResult.errors.length > 0 ? (
+              <ul style={styles.futureList}>
+                {riotBatchImportResult.errors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+        {riotBatchImportStatus === "error" ? (
+          <p style={styles.smokeError}>{riotBatchImportError}</p>
+        ) : null}
 
         {riotSmokeStatus === "success" && riotSmokeResult && riotSmokeMatch ? (
           <>

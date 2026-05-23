@@ -35,6 +35,11 @@ type FetchRiotTimelineParams = {
   regionalRoute: RiotRegionalRoute;
 };
 
+type FetchRiotMatchBundleParams = {
+  matchId: string;
+  regionalRoute: RiotRegionalRoute;
+};
+
 type FetchLatestMatchIdForRiotIdParams = {
   gameName: string;
   tagLine: string;
@@ -51,6 +56,12 @@ type FetchLatestMatchBundleForRiotIdResult = {
   account: RiotAccountDto;
   matchId: string | null;
   match?: RiotMatchDto;
+  timeline?: RiotTimelineDto;
+};
+
+type FetchRiotMatchBundleResult = {
+  matchId: string;
+  match: RiotMatchDto;
   timeline?: RiotTimelineDto;
 };
 
@@ -138,6 +149,25 @@ export async function fetchRiotTimeline(
   return fetchRiotJson<RiotTimelineDto>(url, "fetch Riot timeline");
 }
 
+export async function fetchRiotMatchBundle(
+  params: FetchRiotMatchBundleParams,
+): Promise<FetchRiotMatchBundleResult> {
+  const match = await fetchRiotMatch(params);
+  let timeline: RiotTimelineDto | undefined;
+
+  try {
+    timeline = await fetchRiotTimeline(params);
+  } catch {
+    timeline = undefined;
+  }
+
+  return {
+    matchId: params.matchId,
+    match,
+    timeline,
+  };
+}
+
 export async function fetchLatestMatchIdForRiotId(
   params: FetchLatestMatchIdForRiotIdParams,
 ): Promise<string | null> {
@@ -176,19 +206,12 @@ export async function fetchLatestMatchBundleForRiotId(
     return { account, matchId: null };
   }
 
-  const match = await fetchRiotMatch({ matchId, regionalRoute });
-  let timeline: RiotTimelineDto | undefined;
-
-  try {
-    timeline = await fetchRiotTimeline({ matchId, regionalRoute });
-  } catch {
-    timeline = undefined;
-  }
+  const matchBundle = await fetchRiotMatchBundle({ matchId, regionalRoute });
 
   return {
     account,
     matchId,
-    match,
-    timeline,
+    match: matchBundle.match,
+    timeline: matchBundle.timeline,
   };
 }
