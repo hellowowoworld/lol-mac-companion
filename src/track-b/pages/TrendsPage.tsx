@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
+import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
 import { loadReviewRecords } from "../review/review.storage";
 import type { PostGameReviewRecord } from "../review/review.storage";
 import type {
@@ -70,6 +71,8 @@ const futureObjectiveSignals = [
   "Benchmark comparisons",
   "Video/replay review later",
 ];
+
+const mockCoachingSignals = getMockCoachingSignals();
 
 const styles = {
   page: {
@@ -221,6 +224,36 @@ const styles = {
     paddingLeft: "20px",
     color: "var(--text-muted)",
     lineHeight: 1.5,
+  },
+  devPreview: {
+    display: "grid",
+    gap: "14px",
+    padding: "16px",
+    border: "1px dashed rgba(248, 212, 136, 0.35)",
+    borderRadius: "8px",
+    background: "rgba(217, 164, 65, 0.055)",
+  },
+  signalList: {
+    display: "grid",
+    gap: "10px",
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+  },
+  signalCard: {
+    display: "grid",
+    gap: "8px",
+    padding: "14px",
+    border: "1px solid rgba(255, 255, 255, 0.08)",
+    borderRadius: "8px",
+    background: "rgba(10, 14, 22, 0.38)",
+  },
+  signalMeta: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "8px",
+    color: "var(--text-muted)",
+    fontSize: "0.86rem",
   },
 } satisfies Record<string, CSSProperties>;
 
@@ -379,6 +412,39 @@ export function TrendsPage() {
           ))}
         </ul>
       </aside>
+
+      <section style={styles.devPreview} aria-labelledby="developer-preview-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="developer-preview-title" style={styles.sectionTitle}>
+            Developer signal preview
+          </h2>
+          <p style={styles.cardDescription}>
+            Mock/dev-only output from fixture data. This is not real user
+            analysis and is separate from manual reflection trends.
+          </p>
+        </header>
+
+        {mockCoachingSignals.length === 0 ? (
+          <p style={styles.cardDescription}>
+            No mock coaching signals were generated from the current fixture.
+          </p>
+        ) : (
+          <ul style={styles.signalList}>
+            {mockCoachingSignals.map((signal) => (
+              <li key={`${signal.category}-${signal.title}`} style={styles.signalCard}>
+                <h3 style={styles.cardTitle}>{signal.title}</h3>
+                <p style={styles.cardDescription}>{signal.summary}</p>
+                <div style={styles.signalMeta}>
+                  <span>Category: {signal.category}</span>
+                  <span>Severity: {signal.severity}</span>
+                  <span>Confidence: {signal.confidence}</span>
+                  <span>Evidence: {signal.evidence.length}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <p style={styles.note}>
         No chart data, coaching advice, Riot match import, replay review, or
