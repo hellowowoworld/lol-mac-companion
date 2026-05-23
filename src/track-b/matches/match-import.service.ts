@@ -4,6 +4,7 @@ import { collectInitialMatchSignals } from "../coaching/coaching.signals";
 import type { MatchAnalysisSignal } from "../coaching/coaching.types";
 import type { ImportedMatchSummary } from "../coaching/match-analysis.types";
 import type { TimelineAnalysisSummary } from "../coaching/timeline-analysis.types";
+import { buildAvailablePersonalBenchmarks } from "./match-benchmarks";
 import {
   mapRiotMatchToImportedMatchSummary,
   mapRiotTimelineToTimelineAnalysisSummary,
@@ -74,9 +75,10 @@ export async function importLatestMatchSignalBundleForRiotId(
           playerParticipantId,
         )
       : undefined;
+  const benchmarks = buildAvailablePersonalBenchmarks(match);
   const signals = timeline
-    ? collectInitialMatchSignals(match, undefined, timeline)
-    : collectInitialMatchSignals(match);
+    ? collectInitialMatchSignals(match, benchmarks, timeline)
+    : collectInitialMatchSignals(match, benchmarks);
 
   const importedMatchSignalBundle = {
     accountRiotId,
