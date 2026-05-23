@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
+import {
+  getMockRiotImportedMatchSummary,
+  getMockRiotImportSignals,
+} from "../matches/mockRiotImportSmoke";
 import { loadReviewRecords } from "../review/review.storage";
 import type { PostGameReviewRecord } from "../review/review.storage";
 import type {
@@ -73,6 +77,8 @@ const futureObjectiveSignals = [
 ];
 
 const mockCoachingSignals = getMockCoachingSignals();
+const mockRiotImportedMatch = getMockRiotImportedMatchSummary();
+const mockRiotImportSignals = getMockRiotImportSignals();
 
 const styles = {
   page: {
@@ -444,6 +450,45 @@ export function TrendsPage() {
             ))}
           </ul>
         )}
+      </section>
+
+      <section style={styles.devPreview} aria-labelledby="riot-smoke-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="riot-smoke-title" style={styles.sectionTitle}>
+            Mock Riot import smoke test
+          </h2>
+          <p style={styles.cardDescription}>
+            Mock/dev-only mapper output from raw Riot-shaped DTO fixtures. This
+            is not real user data and is separate from manual reflection trends.
+          </p>
+        </header>
+
+        <div style={styles.cardGrid}>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Mapped champion</h3>
+            <p style={styles.cardValue}>
+              {mockRiotImportedMatch.player.championName}
+            </p>
+          </article>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Mapped role</h3>
+            <p style={styles.cardValue}>{mockRiotImportedMatch.player.role}</p>
+          </article>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Mapped result</h3>
+            <p style={styles.cardValue}>{mockRiotImportedMatch.player.result}</p>
+          </article>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Mapped participants</h3>
+            <p style={styles.cardValue}>
+              {mockRiotImportedMatch.participants.length}
+            </p>
+          </article>
+          <article style={styles.signalCard}>
+            <h3 style={styles.cardTitle}>Generated signals</h3>
+            <p style={styles.cardValue}>{mockRiotImportSignals.length}</p>
+          </article>
+        </div>
       </section>
 
       <p style={styles.note}>
