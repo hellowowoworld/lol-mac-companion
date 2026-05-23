@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
+import { fetchLatestMatchIdForRiotId } from "../../core/providers/riot/riot.provider";
+import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
 import { getMockCoachingSignals } from "../coaching/mockMatchAnalysis";
 import {
   getMockRiotImportedMatchSummary,
@@ -20,6 +22,8 @@ type TrendCard = {
   value: string;
   detail: string;
 };
+
+type RiotSmokeStatus = "idle" | "loading" | "success" | "empty" | "error";
 
 type CountableValue =
   | ConfidenceLevel
@@ -75,6 +79,8 @@ const futureObjectiveSignals = [
   "Benchmark comparisons",
   "Video/replay review later",
 ];
+
+const riotPlatformOptions: RiotPlatformRoute[] = ["na1", "euw1", "eun1", "kr"];
 
 const mockCoachingSignals = getMockCoachingSignals();
 const mockRiotImportedMatch = getMockRiotImportedMatchSummary();
@@ -261,6 +267,59 @@ const styles = {
     color: "var(--text-muted)",
     fontSize: "0.86rem",
   },
+  smokeForm: {
+    display: "grid",
+    gap: "12px",
+  },
+  formGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+    gap: "12px",
+  },
+  label: {
+    display: "grid",
+    gap: "6px",
+    color: "#f5f7fb",
+    fontWeight: 800,
+  },
+  labelText: {
+    fontSize: "0.86rem",
+  },
+  input: {
+    width: "100%",
+    minHeight: "42px",
+    border: "1px solid rgba(255, 255, 255, 0.12)",
+    borderRadius: "8px",
+    background: "rgba(10, 14, 22, 0.72)",
+    color: "#f5f7fb",
+    padding: "10px 12px",
+    outline: "none",
+  },
+  button: {
+    width: "fit-content",
+    minHeight: "42px",
+    border: "1px solid rgba(248, 212, 136, 0.38)",
+    borderRadius: "8px",
+    background: "rgba(217, 164, 65, 0.16)",
+    color: "#ffe0a1",
+    cursor: "pointer",
+    fontWeight: 800,
+    padding: "0 14px",
+  },
+  buttonDisabled: {
+    cursor: "not-allowed",
+    opacity: 0.62,
+  },
+  smokeResult: {
+    margin: 0,
+    color: "#f5f7fb",
+    lineHeight: 1.5,
+  },
+  smokeError: {
+    margin: 0,
+    color: "#ffb4a8",
+    lineHeight: 1.5,
+  },
 } satisfies Record<string, CSSProperties>;
 
 function countValues<TValue extends CountableValue>(
@@ -346,10 +405,50 @@ function buildTrendCards(records: PostGameReviewRecord[]): TrendCard[] {
 
 export function TrendsPage() {
   const [records, setRecords] = useState<PostGameReviewRecord[]>([]);
+  const [riotGameName, setRiotGameName] = useState("");
+  const [riotTagLine, setRiotTagLine] = useState("");
+  const [riotPlatformRoute, setRiotPlatformRoute] =
+    useState<RiotPlatformRoute>("na1");
+  const [riotSmokeStatus, setRiotSmokeStatus] =
+    useState<RiotSmokeStatus>("idle");
+  const [latestMatchId, setLatestMatchId] = useState<string | null>(null);
+  const [riotSmokeError, setRiotSmokeError] = useState("");
 
   useEffect(() => {
     setRecords(loadReviewRecords());
   }, []);
+
+  async function handleRiotSmokeSubmit(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    setRiotSmokeStatus("loading");
+    setLatestMatchId(null);
+    setRiotSmokeError("");
+
+    try {
+      const matchId = await fetchLatestMatchIdForRiotId({
+        gameName: riotGameName,
+        tagLine: riotTagLine,
+        platformRoute: riotPlatformRoute,
+      });
+
+      if (!matchId) {
+        setRiotSmokeStatus("empty");
+        return;
+      }
+
+      setLatestMatchId(matchId);
+      setRiotSmokeStatus("success");
+    } catch (error) {
+      setRiotSmokeError(
+        error instanceof Error
+          ? error.message
+          : "Riot API smoke test failed for an unknown reason.",
+      );
+      setRiotSmokeStatus("error");
+    }
+  }
 
   const hasStoredRecords = records.length > 0;
   const hasEnoughRecordsForWeakTrends = records.length >= 2;
@@ -489,6 +588,82 @@ export function TrendsPage() {
             <p style={styles.cardValue}>{mockRiotImportSignals.length}</p>
           </article>
         </div>
+      </section>
+
+      <section style={styles.devPreview} aria-labelledby="riot-api-smoke-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="riot-api-smoke-title" style={styles.sectionTitle}>
+            Dev-only Riot API smoke test
+          </h2>
+          <p style={styles.cardDescription}>
+            Uses VITE_RIOT_API_KEY from .env.local. Do not ship this frontend
+            key path.
+          </p>
+        </header>
+
+        <form style={styles.smokeForm} onSubmit={handleRiotSmokeSubmit}>
+          <div style={styles.formGrid}>
+            <label style={styles.label}>
+              <span style={styles.labelText}>gameName</span>
+              <input
+                style={styles.input}
+                value={riotGameName}
+                onChange={(event) => setRiotGameName(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+
+            <label style={styles.label}>
+              <span style={styles.labelText}>tagLine</span>
+              <input
+                style={styles.input}
+                value={riotTagLine}
+                onChange={(event) => setRiotTagLine(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+
+            <label style={styles.label}>
+              <span style={styles.labelText}>platformRoute</span>
+              <select
+                style={styles.input}
+                value={riotPlatformRoute}
+                onChange={(event) =>
+                  setRiotPlatformRoute(event.target.value as RiotPlatformRoute)
+                }
+              >
+                {riotPlatformOptions.map((platformRoute) => (
+                  <option key={platformRoute} value={platformRoute}>
+                    {platformRoute}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            style={{
+              ...styles.button,
+              ...(riotSmokeStatus === "loading" ? styles.buttonDisabled : {}),
+            }}
+            disabled={riotSmokeStatus === "loading"}
+          >
+            {riotSmokeStatus === "loading"
+              ? "Fetching..."
+              : "Fetch latest match ID"}
+          </button>
+        </form>
+
+        {riotSmokeStatus === "success" && latestMatchId ? (
+          <p style={styles.smokeResult}>Latest match ID: {latestMatchId}</p>
+        ) : null}
+        {riotSmokeStatus === "empty" ? (
+          <p style={styles.smokeResult}>No recent match found</p>
+        ) : null}
+        {riotSmokeStatus === "error" ? (
+          <p style={styles.smokeError}>{riotSmokeError}</p>
+        ) : null}
       </section>
 
       <p style={styles.note}>
