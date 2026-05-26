@@ -297,3 +297,25 @@ export function buildAvailablePersonalBenchmarks(
     (benchmark): benchmark is PlayerBenchmarkSnapshot => benchmark !== null,
   );
 }
+
+export function buildAvailableTimelineCheckpointBenchmarks(
+  currentMatch: ImportedMatchSummary,
+): PlayerBenchmarkSnapshot[] {
+  const previousRecords = loadImportedMatchBundles().filter(
+    (record) => record.match?.matchId !== currentMatch.matchId,
+  );
+
+  return [
+    buildRecentTimelineCheckpointBenchmark(previousRecords),
+    buildRoleSpecificTimelineCheckpointBenchmark(
+      previousRecords,
+      currentMatch.player.role,
+    ),
+    buildChampionSpecificTimelineCheckpointBenchmark(
+      previousRecords,
+      currentMatch.player.championName,
+    ),
+  ].filter(
+    (benchmark): benchmark is PlayerBenchmarkSnapshot => benchmark !== null,
+  );
+}

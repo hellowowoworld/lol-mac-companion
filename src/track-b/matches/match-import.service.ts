@@ -14,7 +14,10 @@ import { collectInitialMatchSignals } from "../coaching/coaching.signals";
 import type { MatchAnalysisSignal } from "../coaching/coaching.types";
 import type { ImportedMatchSummary } from "../coaching/match-analysis.types";
 import type { TimelineAnalysisSummary } from "../coaching/timeline-analysis.types";
-import { buildAvailablePersonalBenchmarks } from "./match-benchmarks";
+import {
+  buildAvailablePersonalBenchmarks,
+  buildAvailableTimelineCheckpointBenchmarks,
+} from "./match-benchmarks";
 import {
   mapRiotMatchToImportedMatchSummary,
   mapRiotTimelineToTimelineAnalysisSummary,
@@ -96,7 +99,10 @@ function buildImportedMatchSignalBundle(
           playerParticipantId,
         )
       : undefined;
-  const benchmarks = buildAvailablePersonalBenchmarks(match);
+  const benchmarks = [
+    ...buildAvailablePersonalBenchmarks(match),
+    ...buildAvailableTimelineCheckpointBenchmarks(match),
+  ];
   const signals = timeline
     ? collectInitialMatchSignals(match, benchmarks, timeline)
     : collectInitialMatchSignals(match, benchmarks);
