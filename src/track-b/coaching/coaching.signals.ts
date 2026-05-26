@@ -8,15 +8,40 @@ import type { TimelineAnalysisSummary } from "./timeline-analysis.types";
 import type { CoachingEvidence, MatchAnalysisSignal } from "./coaching.types";
 
 type SignalSeverity = MatchAnalysisSignal["severity"];
+type SignalConfidence = MatchAnalysisSignal["confidence"];
+type TimelineCheckpointMinute = 10 | 15;
 type TimelineCheckpointFrame = NonNullable<
   TimelineAnalysisSummary["playerTimeline"]["frameAt10"]
 >;
+type TimelineCheckpointGap = {
+  minute: TimelineCheckpointMinute;
+  metricLabel: string;
+  currentValue: number;
+  benchmarkValue: number;
+  delta: number;
+  isLarge: boolean;
+};
 
 const severityRank: Record<SignalSeverity, number> = {
   major: 0,
   moderate: 1,
   minor: 2,
 };
+const timelineCheckpointBenchmarkFields = [
+  "averageCsAt10",
+  "averageCsAt15",
+  "averageGoldAt10",
+  "averageGoldAt15",
+  "averageXpAt10",
+  "averageXpAt15",
+  "averageLevelAt10",
+  "averageLevelAt15",
+] satisfies Array<keyof PlayerBenchmarkSnapshot>;
+const timelineCheckpointBenchmarkScopePreference = [
+  "champion_specific",
+  "role_specific",
+  "last_10",
+] satisfies PlayerBenchmarkSnapshot["scope"][];
 
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -90,6 +115,32 @@ function getBenchmarkForMetric(
   return benchmarks?.find((benchmark) => benchmark[metric] !== undefined);
 }
 
+function hasTimelineCheckpointBenchmark(
+  benchmark: PlayerBenchmarkSnapshot,
+): boolean {
+  return timelineCheckpointBenchmarkFields.some(
+    (field) =>
+      typeof benchmark[field] === "number" &&
+      Number.isFinite(benchmark[field]),
+  );
+}
+
+function getTimelineCheckpointBenchmark(
+  benchmarks: PlayerBenchmarkSnapshot[] | undefined,
+): PlayerBenchmarkSnapshot | undefined {
+  return timelineCheckpointBenchmarkScopePreference
+    .map((scope) =>
+      benchmarks?.find(
+        (benchmark) =>
+          benchmark.scope === scope && hasTimelineCheckpointBenchmark(benchmark),
+      ),
+    )
+    .find(
+      (benchmark): benchmark is PlayerBenchmarkSnapshot =>
+        benchmark !== undefined,
+    );
+}
+
 function getTotalCheckpointCs(
   frame: TimelineCheckpointFrame,
 ): number | undefined {
@@ -144,6 +195,71 @@ function createTimelineCheckpointEvidence(
     timestamp: String(frame.timestampSeconds),
     relatedChampion: match.player.championName,
     relatedRole: match.player.role,
+  };
+}
+
+function createTimelineBenchmarkGap(
+  minute: TimelineCheckpointMinute,
+  metricLabel: string,
+  currentValue: number | undefined,
+  benchmarkValue: number | undefined,
+  percentThreshold: number,
+  absoluteThreshold: number,
+): TimelineCheckpointGap | null {
+  if (
+    currentValue === undefined ||
+    benchmarkValue === undefined ||
+    !Number.isFinite(currentValue) ||
+    !Number.isFinite(benchmarkValue)
+  ) {
+    return null;
+  }
+
+  const delta = benchmarkValue - currentValue;
+  if (delta <= 0) {
+    return null;
+  }
+
+  const percentGap = benchmarkValue > 0 ? delta / benchmarkValue : 0;
+  const isMeaningful =
+    percentGap >= percentThreshold || delta >= absoluteThreshold;
+
+  if (!isMeaningful) {
+    return null;
+  }
+
+  return {
+    minute,
+    metricLabel,
+    currentValue,
+    benchmarkValue,
+    delta,
+    isLarge:
+      percentGap >= percentThreshold * 1.5 ||
+      delta >= absoluteThreshold * 1.5,
+  };
+}
+
+function createTimelineBenchmarkEvidence(
+  match: ImportedMatchSummary,
+  benchmark: PlayerBenchmarkSnapshot,
+  gap: TimelineCheckpointGap,
+): CoachingEvidence {
+  return {
+    source: "benchmark",
+    label: `${gap.minute}m ${gap.metricLabel} checkpoint benchmark`,
+    detail: `At ${gap.minute}m, current ${gap.metricLabel} was ${formatNumber(
+      gap.currentValue,
+    )}; local checkpoint benchmark average was ${formatNumber(
+      gap.benchmarkValue,
+    )}; delta was ${formatNumber(
+      gap.delta,
+    )} below benchmark. Benchmark scope: ${benchmark.scope}; sample size: ${
+      benchmark.sampleSize
+    }.`,
+    matchId: match.matchId,
+    relatedChampion: benchmark.championName ?? match.player.championName,
+    relatedRole: benchmark.role ?? match.player.role,
   };
 }
 
@@ -509,6 +625,7 @@ export function detectPreObjectiveDeathSignal(
 export function detectTimelineEconomyCheckpointSignal(
   match: ImportedMatchSummary,
   timeline: TimelineAnalysisSummary,
+  benchmark?: PlayerBenchmarkSnapshot,
 ): MatchAnalysisSignal | null {
   const checkpointFrames = [
     { minute: 10 as const, frame: timeline.playerTimeline.frameAt10 },
@@ -522,6 +639,112 @@ export function detectTimelineEconomyCheckpointSignal(
 
   if (checkpointFrames.length === 0) {
     return null;
+  }
+
+  if (benchmark && hasTimelineCheckpointBenchmark(benchmark)) {
+    const frameAt10 = timeline.playerTimeline.frameAt10;
+    const frameAt15 = timeline.playerTimeline.frameAt15;
+    const gaps = [
+      createTimelineBenchmarkGap(
+        10,
+        "CS",
+        frameAt10 ? getTotalCheckpointCs(frameAt10) : undefined,
+        benchmark.averageCsAt10,
+        0.15,
+        12,
+      ),
+      createTimelineBenchmarkGap(
+        15,
+        "CS",
+        frameAt15 ? getTotalCheckpointCs(frameAt15) : undefined,
+        benchmark.averageCsAt15,
+        0.15,
+        12,
+      ),
+      createTimelineBenchmarkGap(
+        10,
+        "gold",
+        frameAt10?.totalGold,
+        benchmark.averageGoldAt10,
+        0.12,
+        500,
+      ),
+      createTimelineBenchmarkGap(
+        15,
+        "gold",
+        frameAt15?.totalGold,
+        benchmark.averageGoldAt15,
+        0.12,
+        500,
+      ),
+      createTimelineBenchmarkGap(
+        10,
+        "XP",
+        frameAt10?.xp,
+        benchmark.averageXpAt10,
+        0.1,
+        400,
+      ),
+      createTimelineBenchmarkGap(
+        15,
+        "XP",
+        frameAt15?.xp,
+        benchmark.averageXpAt15,
+        0.1,
+        400,
+      ),
+      createTimelineBenchmarkGap(
+        10,
+        "level",
+        frameAt10?.level,
+        benchmark.averageLevelAt10,
+        Number.POSITIVE_INFINITY,
+        1,
+      ),
+      createTimelineBenchmarkGap(
+        15,
+        "level",
+        frameAt15?.level,
+        benchmark.averageLevelAt15,
+        Number.POSITIVE_INFINITY,
+        1,
+      ),
+    ].filter((gap): gap is TimelineCheckpointGap => gap !== null);
+
+    if (gaps.length === 0) {
+      return null;
+    }
+
+    const confidence: SignalConfidence =
+      benchmark.sampleSize >= 8 ? "high" : "medium";
+    const severity: SignalSeverity =
+      gaps.length > 1 || gaps.some((gap) => gap.isLarge)
+        ? "moderate"
+        : "minor";
+    const gapSummary = gaps
+      .map(
+        (gap) =>
+          `${gap.minute}m ${gap.metricLabel} trailed by ${formatNumber(
+            gap.delta,
+          )}`,
+      )
+      .join("; ");
+
+    return {
+      category: "farming_gold",
+      title: "Early economy checkpoint",
+      summary: `Timeline checkpoint values trailed your local checkpoint benchmark: ${gapSummary}.`,
+      evidence: gaps.map((gap) =>
+        createTimelineBenchmarkEvidence(match, benchmark, gap),
+      ),
+      confidence,
+      severity,
+      dataLimitations: [
+        "This is based on local imported timeline history, not rank/global data.",
+        "Checkpoint values do not explain lane state, matchup, recalls, roams, support/jungle context, or why economy was lower.",
+        "Missing timeline values are ignored instead of treated as zero.",
+      ],
+    };
   }
 
   const role = match.player.role;
@@ -585,6 +808,7 @@ export function collectInitialMatchSignals(
     benchmarks,
     "averageKillParticipation",
   );
+  const timelineCheckpointBenchmark = getTimelineCheckpointBenchmark(benchmarks);
 
   return [
     detectDeathCountSignal(match, deathBenchmark),
@@ -592,7 +816,13 @@ export function collectInitialMatchSignals(
     detectVisionSignal(match, visionBenchmark),
     detectKillParticipationSignal(match, killParticipationBenchmark),
     timeline ? detectPreObjectiveDeathSignal(match, timeline) : null,
-    timeline ? detectTimelineEconomyCheckpointSignal(match, timeline) : null,
+    timeline
+      ? detectTimelineEconomyCheckpointSignal(
+          match,
+          timeline,
+          timelineCheckpointBenchmark,
+        )
+      : null,
   ]
     .filter((signal): signal is MatchAnalysisSignal => signal !== null)
     .sort(
