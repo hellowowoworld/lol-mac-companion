@@ -611,7 +611,8 @@ export function ImportLab() {
                 </h3>
                 <p style={styles.cardDescription}>
                   This is deterministic and evidence-based. No AI generation
-                  yet. This is not final coaching.
+                  yet. This is not final coaching. This is a single-match
+                  review unless history evidence is shown.
                 </p>
               </header>
 
@@ -622,6 +623,7 @@ export function ImportLab() {
                 </p>
               ) : (
                 <div style={styles.signalCard}>
+                  <p style={styles.status}>Primary signal</p>
                   <h4 style={styles.cardTitle}>
                     {deterministicReview.detectedPattern.title}
                   </h4>
