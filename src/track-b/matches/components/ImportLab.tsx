@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 
 import type { RiotPlatformRoute } from "../../../core/providers/riot/riot.config";
+import { buildDeterministicCoachingReview } from "../../coaching/coaching.review";
 import { getMockCoachingSignals } from "../../coaching/mockMatchAnalysis";
 import {
   buildChampionSpecificBenchmark,
@@ -339,6 +340,12 @@ export function ImportLab() {
     { label: "Frame at 15", frame: riotTimeline?.playerTimeline.frameAt15 },
     { label: "Frame at 20", frame: riotTimeline?.playerTimeline.frameAt20 },
   ];
+  const deterministicReview = riotSmokeResult
+    ? buildDeterministicCoachingReview({
+        matchId: riotSmokeResult.matchId ?? undefined,
+        signals: riotSmokeResult.signals,
+      })
+    : null;
   const economyCheckpointRows =
     riotSmokeMatch && riotTimeline
       ? ([
@@ -590,6 +597,86 @@ export function ImportLab() {
                 <p style={styles.cardValue}>{riotSmokeResult.signals.length}</p>
               </article>
             </div>
+
+            <section
+              style={styles.futureCard}
+              aria-labelledby="deterministic-review-preview-title"
+            >
+              <header style={styles.sectionHeader}>
+                <h3
+                  id="deterministic-review-preview-title"
+                  style={styles.futureTitle}
+                >
+                  Deterministic coaching review preview
+                </h3>
+                <p style={styles.cardDescription}>
+                  This is deterministic and evidence-based. No AI generation
+                  yet. This is not final coaching.
+                </p>
+              </header>
+
+              {!deterministicReview ? (
+                <p style={styles.cardDescription}>
+                  No deterministic review generated because no signals were
+                  detected.
+                </p>
+              ) : (
+                <div style={styles.signalCard}>
+                  <h4 style={styles.cardTitle}>
+                    {deterministicReview.detectedPattern.title}
+                  </h4>
+                  <p style={styles.cardDescription}>
+                    {deterministicReview.detectedPattern.summary}
+                  </p>
+                  <div style={styles.signalMeta}>
+                    <span>
+                      Severity: {deterministicReview.detectedPattern.severity}
+                    </span>
+                    <span>
+                      Confidence:{" "}
+                      {deterministicReview.detectedPattern.confidence}
+                    </span>
+                    <span>
+                      Duration: {deterministicReview.nextGameFocus.duration}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p style={styles.status}>Next-game focus</p>
+                    <h5 style={styles.cardTitle}>
+                      {deterministicReview.nextGameFocus.title}
+                    </h5>
+                    <p style={styles.cardDescription}>
+                      {deterministicReview.nextGameFocus.instruction}
+                    </p>
+                  </div>
+
+                  {deterministicReview.supportingSignals.length > 0 ? (
+                    <div>
+                      <p style={styles.status}>Supporting signals</p>
+                      <ul style={styles.futureList}>
+                        {deterministicReview.supportingSignals.map(
+                          (signal) => (
+                            <li key={`${signal.category}-${signal.title}`}>
+                              {signal.title}
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <p style={styles.status}>What not to overclaim</p>
+                    <ul style={styles.futureList}>
+                      {deterministicReview.whatNotToOverclaim.map((limit) => (
+                        <li key={limit}>{limit}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </section>
 
             <section
               style={styles.futureCard}
