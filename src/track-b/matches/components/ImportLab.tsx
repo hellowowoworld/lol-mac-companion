@@ -289,6 +289,12 @@ export function ImportLab() {
         mostRecentImportedMatch.player.championName,
       )
     : null;
+  const riotTimeline = riotSmokeResult?.timeline;
+  const riotTimelineFrames = [
+    { label: "Frame at 10", frame: riotTimeline?.playerTimeline.frameAt10 },
+    { label: "Frame at 15", frame: riotTimeline?.playerTimeline.frameAt15 },
+    { label: "Frame at 20", frame: riotTimeline?.playerTimeline.frameAt20 },
+  ];
 
   return (
     <div style={styles.lab}>
@@ -585,6 +591,61 @@ export function ImportLab() {
                 </ul>
               )}
             </section>
+
+            {riotTimeline ? (
+              <section
+                style={styles.futureCard}
+                aria-labelledby="riot-frame-debug-title"
+              >
+                <header style={styles.sectionHeader}>
+                  <h3 id="riot-frame-debug-title" style={styles.futureTitle}>
+                    Timeline frame snapshots (dev-only debug)
+                  </h3>
+                  <p style={styles.cardDescription}>
+                    Raw mapped frame checkpoints for debugging timeline import.
+                    This is not coaching advice.
+                  </p>
+                </header>
+
+                <div style={styles.signalMeta}>
+                  {riotTimelineFrames.map(({ label, frame }) => (
+                    <span key={label}>
+                      {label}: {frame ? "Available" : "Missing"}
+                    </span>
+                  ))}
+                </div>
+
+                <div style={styles.cardGrid}>
+                  {riotTimelineFrames
+                    .filter(({ frame }) => frame !== undefined)
+                    .map(({ label, frame }) => (
+                      <article key={label} style={styles.signalCard}>
+                        <h4 style={styles.cardTitle}>{label}</h4>
+                        <div style={styles.signalMeta}>
+                          <span>Timestamp: {frame?.timestampSeconds}s</span>
+                          {frame?.level !== undefined ? (
+                            <span>Level: {frame.level}</span>
+                          ) : null}
+                          {frame?.totalGold !== undefined ? (
+                            <span>Total gold: {frame.totalGold}</span>
+                          ) : null}
+                          {frame?.xp !== undefined ? (
+                            <span>XP: {frame.xp}</span>
+                          ) : null}
+                          {frame?.minionsKilled !== undefined ? (
+                            <span>Minions: {frame.minionsKilled}</span>
+                          ) : null}
+                          {frame?.jungleMinionsKilled !== undefined ? (
+                            <span>
+                              Jungle minions: {frame.jungleMinionsKilled}
+                            </span>
+                          ) : null}
+                        </div>
+                      </article>
+                    ))}
+                </div>
+              </section>
+            ) : null}
           </>
         ) : null}
         {riotSmokeStatus === "empty" ? (
@@ -684,7 +745,10 @@ export function ImportLab() {
         ) : (
           <div style={styles.cardGrid}>
             {recentImportedMatchBundles.map((bundle) => (
-              <article key={bundle.matchId ?? bundle.accountRiotId} style={styles.signalCard}>
+              <article
+                key={bundle.matchId ?? bundle.accountRiotId}
+                style={styles.signalCard}
+              >
                 <h3 style={styles.cardTitle}>Match ID</h3>
                 <p style={styles.smokeResult}>{bundle.matchId}</p>
                 <div style={styles.signalMeta}>
@@ -696,8 +760,23 @@ export function ImportLab() {
                     Result: {bundle.match?.player.result ?? "Unknown"}
                   </span>
                   <span>Signals: {bundle.signals.length}</span>
+                  <span>Timeline: {bundle.timeline ? "Yes" : "No"}</span>
+                  <span>
+                    10m:{" "}
+                    {bundle.timeline?.playerTimeline.frameAt10 ? "yes" : "no"}
+                  </span>
+                  <span>
+                    15m:{" "}
+                    {bundle.timeline?.playerTimeline.frameAt15 ? "yes" : "no"}
+                  </span>
+                  <span>
+                    20m:{" "}
+                    {bundle.timeline?.playerTimeline.frameAt20 ? "yes" : "no"}
+                  </span>
                 </div>
-                <span style={styles.status}>Stored locally</span>
+                <span style={styles.status}>
+                  Stored locally - prototype timeline debug
+                </span>
               </article>
             ))}
           </div>
