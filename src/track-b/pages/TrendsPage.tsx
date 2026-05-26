@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
+import { CoachingReviewPreview } from "../coaching/components/CoachingReviewPreview";
+import { buildDeterministicCoachingReview } from "../coaching/coaching.review";
 import { ImportLab } from "../matches/components/ImportLab";
+import { loadImportedMatchBundles } from "../matches/match-import.storage";
+import type { ImportedMatchSignalBundle } from "../matches/match-import.service";
 import { loadReviewRecords } from "../review/review.storage";
 import type { PostGameReviewRecord } from "../review/review.storage";
 import type {
@@ -316,9 +320,13 @@ function buildTrendCards(records: PostGameReviewRecord[]): TrendCard[] {
 
 export function TrendsPage() {
   const [records, setRecords] = useState<PostGameReviewRecord[]>([]);
+  const [importedMatchBundles, setImportedMatchBundles] = useState<
+    ImportedMatchSignalBundle[]
+  >([]);
 
   useEffect(() => {
     setRecords(loadReviewRecords());
+    setImportedMatchBundles(loadImportedMatchBundles());
   }, []);
 
   const hasStoredRecords = records.length > 0;
@@ -326,6 +334,13 @@ export function TrendsPage() {
   const trendCards = hasEnoughRecordsForWeakTrends
     ? buildTrendCards(records)
     : [];
+  const latestImportedBundle = importedMatchBundles[0];
+  const latestImportedReview = latestImportedBundle
+    ? buildDeterministicCoachingReview({
+        matchId: latestImportedBundle.matchId ?? undefined,
+        signals: latestImportedBundle.signals,
+      })
+    : null;
 
   return (
     <main style={styles.page}>
@@ -388,6 +403,49 @@ export function TrendsPage() {
           ))}
         </ul>
       </aside>
+
+      <section aria-labelledby="latest-imported-review-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="latest-imported-review-title" style={styles.sectionTitle}>
+            Latest imported review
+          </h2>
+          <p style={styles.cardDescription}>
+            Product-facing preview from the most recent locally imported Riot
+            match.
+          </p>
+        </header>
+
+        {latestImportedBundle ? (
+          <div style={{ display: "grid", gap: "14px", marginTop: "14px" }}>
+            <div style={styles.metricBar}>
+              <span style={styles.metricPill}>
+                Champion:{" "}
+                {latestImportedBundle.match?.player.championName ?? "Unknown"}
+              </span>
+              <span style={styles.metricPill}>
+                Role: {latestImportedBundle.match?.player.role ?? "Unknown"}
+              </span>
+              <span style={styles.metricPill}>
+                Result:{" "}
+                {latestImportedBundle.match?.player.result ?? "Unknown"}
+              </span>
+              <span style={styles.metricPill}>
+                Match ID: {latestImportedBundle.matchId ?? "Unknown"}
+              </span>
+            </div>
+            <CoachingReviewPreview
+              review={latestImportedReview}
+              variant="product"
+            />
+          </div>
+        ) : (
+          <article style={styles.emptyState}>
+            <p style={styles.cardDescription}>
+              Import a recent Riot match to generate an evidence-based review.
+            </p>
+          </article>
+        )}
+      </section>
 
       <section style={styles.devSection} aria-labelledby="import-lab-title">
         <header style={styles.sectionHeader}>
