@@ -32,6 +32,8 @@ type EconomyCheckpointFrame = NonNullable<
 >;
 
 const riotPlatformOptions: RiotPlatformRoute[] = ["na1", "euw1", "eun1", "kr"];
+const importedMatchesUpdatedEventName =
+  "lol-companion:imported-matches-updated";
 
 const mockCoachingSignals = getMockCoachingSignals();
 const mockRiotImportedMatch = getMockRiotImportedMatchSummary();
@@ -276,6 +278,7 @@ export function ImportLab() {
 
       setRiotSmokeResult(bundle);
       setImportedMatchBundles(loadImportedMatchBundles());
+      window.dispatchEvent(new Event(importedMatchesUpdatedEventName));
       setRiotSmokeStatus("success");
     } catch (error) {
       setRiotSmokeError(
@@ -302,6 +305,7 @@ export function ImportLab() {
 
       setRiotBatchImportResult(result);
       setImportedMatchBundles(loadImportedMatchBundles());
+      window.dispatchEvent(new Event(importedMatchesUpdatedEventName));
       setRiotBatchImportStatus("success");
     } catch (error) {
       setRiotBatchImportError(

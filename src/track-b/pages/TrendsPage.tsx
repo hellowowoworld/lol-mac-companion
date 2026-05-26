@@ -75,6 +75,8 @@ const futureObjectiveSignals = [
   "Benchmark comparisons",
   "Video/replay review later",
 ];
+const importedMatchesUpdatedEventName =
+  "lol-companion:imported-matches-updated";
 
 const styles = {
   page: {
@@ -327,6 +329,24 @@ export function TrendsPage() {
   useEffect(() => {
     setRecords(loadReviewRecords());
     setImportedMatchBundles(loadImportedMatchBundles());
+  }, []);
+
+  useEffect(() => {
+    function handleImportedMatchesUpdated() {
+      setImportedMatchBundles(loadImportedMatchBundles());
+    }
+
+    window.addEventListener(
+      importedMatchesUpdatedEventName,
+      handleImportedMatchesUpdated,
+    );
+
+    return () => {
+      window.removeEventListener(
+        importedMatchesUpdatedEventName,
+        handleImportedMatchesUpdated,
+      );
+    };
   }, []);
 
   const hasStoredRecords = records.length > 0;
