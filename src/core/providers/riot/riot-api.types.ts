@@ -57,6 +57,42 @@ export interface RiotTeamDto {
   objectives?: unknown;
 }
 
+export interface RiotTimelinePositionDto {
+  x: number;
+  y: number;
+}
+
+export interface RiotTimelineParticipantFrameDto {
+  participantId?: number;
+  currentGold?: number;
+  totalGold?: number;
+  xp?: number;
+  level?: number;
+  minionsKilled?: number;
+  jungleMinionsKilled?: number;
+  position?: RiotTimelinePositionDto;
+}
+
+export interface RiotTimelineEventDto {
+  type: string;
+  timestamp: number;
+  position?: RiotTimelinePositionDto;
+  victimId?: number;
+  killerId?: number;
+  assistingParticipantIds?: number[];
+  monsterType?: string;
+  monsterSubType?: string;
+  killerTeamId?: number;
+  teamId?: number;
+  buildingType?: string;
+}
+
+export interface RiotTimelineFrameDto {
+  timestamp: number;
+  events?: RiotTimelineEventDto[];
+  participantFrames?: Record<string, RiotTimelineParticipantFrameDto>;
+}
+
 export interface RiotTimelineDto {
   metadata: {
     matchId: string;
@@ -64,6 +100,6 @@ export interface RiotTimelineDto {
   };
   info: {
     frameInterval: number;
-    frames: unknown[];
+    frames: RiotTimelineFrameDto[];
   };
 }
