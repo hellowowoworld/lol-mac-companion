@@ -90,7 +90,15 @@ export interface PlayerBenchmarkSnapshot {
   championName?: string;
   role?: LaneRole;
   averageDeaths?: number;
+  averageCsAt10?: number;
+  averageCsAt15?: number;
   averageCsPerMinute?: number;
+  averageGoldAt10?: number;
+  averageGoldAt15?: number;
+  averageXpAt10?: number;
+  averageXpAt15?: number;
+  averageLevelAt10?: number;
+  averageLevelAt15?: number;
   averageKillParticipation?: number;
   averageDamageShare?: number;
   averageVisionScore?: number;

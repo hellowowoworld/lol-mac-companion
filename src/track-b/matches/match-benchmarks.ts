@@ -3,10 +3,29 @@ import type {
   LaneRole,
   PlayerBenchmarkSnapshot,
 } from "../coaching/match-analysis.types";
+import type { ImportedMatchSignalBundle } from "./match-import.service";
 import { loadImportedMatchBundles } from "./match-import.storage";
 
 const MIN_BENCHMARK_SAMPLE_SIZE = 3;
 const RECENT_BENCHMARK_MATCH_LIMIT = 10;
+
+type TimelineCheckpointFrame = NonNullable<
+  NonNullable<ImportedMatchSignalBundle["timeline"]>["playerTimeline"]["frameAt10"]
+>;
+
+type TimelineCheckpointMetrics = Pick<
+  PlayerBenchmarkSnapshot,
+  | "averageCsAt10"
+  | "averageCsAt15"
+  | "averageGoldAt10"
+  | "averageGoldAt15"
+  | "averageXpAt10"
+  | "averageXpAt15"
+  | "averageLevelAt10"
+  | "averageLevelAt15"
+> & {
+  match: ImportedMatchSummary;
+};
 
 function averageDefined(values: Array<number | undefined>): number | undefined {
   const definedValues = values.filter(
@@ -61,6 +80,98 @@ function buildBenchmarkSnapshot(
   };
 }
 
+function getTotalCheckpointCs(
+  frame?: TimelineCheckpointFrame,
+): number | undefined {
+  if (
+    !frame ||
+    (frame.minionsKilled === undefined &&
+      frame.jungleMinionsKilled === undefined)
+  ) {
+    return undefined;
+  }
+
+  return (frame.minionsKilled ?? 0) + (frame.jungleMinionsKilled ?? 0);
+}
+
+function extractTimelineCheckpointMetrics(
+  record: ImportedMatchSignalBundle,
+): TimelineCheckpointMetrics | null {
+  if (!record.match || !record.timeline) {
+    return null;
+  }
+
+  const frameAt10 = record.timeline.playerTimeline.frameAt10;
+  const frameAt15 = record.timeline.playerTimeline.frameAt15;
+  const metrics: TimelineCheckpointMetrics = {
+    match: record.match,
+    averageCsAt10: getTotalCheckpointCs(frameAt10),
+    averageCsAt15: getTotalCheckpointCs(frameAt15),
+    averageGoldAt10: frameAt10?.totalGold,
+    averageGoldAt15: frameAt15?.totalGold,
+    averageXpAt10: frameAt10?.xp,
+    averageXpAt15: frameAt15?.xp,
+    averageLevelAt10: frameAt10?.level,
+    averageLevelAt15: frameAt15?.level,
+  };
+
+  const hasAnyCheckpointValue = Object.entries(metrics).some(
+    ([key, value]) =>
+      key !== "match" && typeof value === "number" && Number.isFinite(value),
+  );
+
+  return hasAnyCheckpointValue ? metrics : null;
+}
+
+function buildTimelineCheckpointBenchmarkSnapshot(
+  records: ImportedMatchSignalBundle[],
+  baseSnapshot: Pick<
+    PlayerBenchmarkSnapshot,
+    "scope" | "championName" | "role"
+  >,
+  notes: string[],
+): PlayerBenchmarkSnapshot | null {
+  const checkpointMetrics = records
+    .map(extractTimelineCheckpointMetrics)
+    .filter(
+      (metrics): metrics is TimelineCheckpointMetrics => metrics !== null,
+    );
+
+  if (checkpointMetrics.length < MIN_BENCHMARK_SAMPLE_SIZE) {
+    return null;
+  }
+
+  return {
+    ...baseSnapshot,
+    sampleSize: checkpointMetrics.length,
+    averageCsAt10: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageCsAt10),
+    ),
+    averageCsAt15: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageCsAt15),
+    ),
+    averageGoldAt10: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageGoldAt10),
+    ),
+    averageGoldAt15: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageGoldAt15),
+    ),
+    averageXpAt10: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageXpAt10),
+    ),
+    averageXpAt15: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageXpAt15),
+    ),
+    averageLevelAt10: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageLevelAt10),
+    ),
+    averageLevelAt15: averageDefined(
+      checkpointMetrics.map((metrics) => metrics.averageLevelAt15),
+    ),
+    notes,
+  };
+}
+
 export function buildRecentPersonalBenchmark(
   matches: ImportedMatchSummary[],
 ): PlayerBenchmarkSnapshot | null {
@@ -109,6 +220,58 @@ export function buildChampionSpecificBenchmark(
     [
       "Based on local imported match history only for this champion.",
       "This is not a rank, global, or Riot-wide benchmark.",
+    ],
+  );
+}
+
+export function buildRecentTimelineCheckpointBenchmark(
+  records: ImportedMatchSignalBundle[],
+): PlayerBenchmarkSnapshot | null {
+  const recentRecords = records.slice(0, RECENT_BENCHMARK_MATCH_LIMIT);
+
+  return buildTimelineCheckpointBenchmarkSnapshot(
+    recentRecords,
+    { scope: "last_10" },
+    [
+      "Based on local imported timeline history only.",
+      "This is not a rank, global, or Riot-wide checkpoint benchmark.",
+    ],
+  );
+}
+
+export function buildRoleSpecificTimelineCheckpointBenchmark(
+  records: ImportedMatchSignalBundle[],
+  role: LaneRole,
+): PlayerBenchmarkSnapshot | null {
+  const roleRecords = records.filter((record) => record.match?.player.role === role);
+
+  return buildTimelineCheckpointBenchmarkSnapshot(
+    roleRecords,
+    { scope: "role_specific", role },
+    [
+      "Based on local imported timeline history only for this role.",
+      "This is not a rank, global, or Riot-wide checkpoint benchmark.",
+    ],
+  );
+}
+
+export function buildChampionSpecificTimelineCheckpointBenchmark(
+  records: ImportedMatchSignalBundle[],
+  championName: string,
+): PlayerBenchmarkSnapshot | null {
+  const normalizedChampionName = championName.toLocaleLowerCase();
+  const championRecords = records.filter(
+    (record) =>
+      record.match?.player.championName.toLocaleLowerCase() ===
+      normalizedChampionName,
+  );
+
+  return buildTimelineCheckpointBenchmarkSnapshot(
+    championRecords,
+    { scope: "champion_specific", championName },
+    [
+      "Based on local imported timeline history only for this champion.",
+      "This is not a rank, global, or Riot-wide checkpoint benchmark.",
     ],
   );
 }

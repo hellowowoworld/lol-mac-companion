@@ -1,5 +1,6 @@
 import type {
   ImportedMatchSummary,
+  LaneRole,
   MatchParticipant,
   PlayerBenchmarkSnapshot,
 } from "./match-analysis.types";
@@ -7,6 +8,9 @@ import type { TimelineAnalysisSummary } from "./timeline-analysis.types";
 import type { CoachingEvidence, MatchAnalysisSignal } from "./coaching.types";
 
 type SignalSeverity = MatchAnalysisSignal["severity"];
+type TimelineCheckpointFrame = NonNullable<
+  TimelineAnalysisSummary["playerTimeline"]["frameAt10"]
+>;
 
 const severityRank: Record<SignalSeverity, number> = {
   major: 0,
@@ -84,6 +88,63 @@ function getBenchmarkForMetric(
     | "averageVisionScore",
 ): PlayerBenchmarkSnapshot | undefined {
   return benchmarks?.find((benchmark) => benchmark[metric] !== undefined);
+}
+
+function getTotalCheckpointCs(
+  frame: TimelineCheckpointFrame,
+): number | undefined {
+  if (
+    frame.minionsKilled === undefined &&
+    frame.jungleMinionsKilled === undefined
+  ) {
+    return undefined;
+  }
+
+  return (frame.minionsKilled ?? 0) + (frame.jungleMinionsKilled ?? 0);
+}
+
+function getCheckpointCsThreshold(role: LaneRole, minute: 10 | 15): number {
+  if (role === "jungle") {
+    return minute === 10 ? 35 : 60;
+  }
+
+  if (role === "support") {
+    return minute === 10 ? 10 : 15;
+  }
+
+  return minute === 10 ? 55 : 85;
+}
+
+function createTimelineCheckpointEvidence(
+  match: ImportedMatchSummary,
+  frame: TimelineCheckpointFrame,
+  minute: 10 | 15,
+): CoachingEvidence {
+  const totalCs = getTotalCheckpointCs(frame);
+  const values = [
+    `CS: ${totalCs !== undefined ? formatNumber(totalCs) : "unavailable"}`,
+    `total gold: ${
+      frame.totalGold !== undefined ? formatNumber(frame.totalGold) : "unavailable"
+    }`,
+  ];
+
+  if (frame.xp !== undefined) {
+    values.push(`XP: ${formatNumber(frame.xp)}`);
+  }
+
+  if (frame.level !== undefined) {
+    values.push(`level: ${frame.level}`);
+  }
+
+  return {
+    source: "timeline",
+    label: `${minute}m economy checkpoint`,
+    detail: `At ${minute}m, timeline values were ${values.join(", ")}.`,
+    matchId: match.matchId,
+    timestamp: String(frame.timestampSeconds),
+    relatedChampion: match.player.championName,
+    relatedRole: match.player.role,
+  };
 }
 
 export function detectDeathCountSignal(
@@ -445,6 +506,68 @@ export function detectPreObjectiveDeathSignal(
   };
 }
 
+export function detectTimelineEconomyCheckpointSignal(
+  match: ImportedMatchSummary,
+  timeline: TimelineAnalysisSummary,
+): MatchAnalysisSignal | null {
+  const checkpointFrames = [
+    { minute: 10 as const, frame: timeline.playerTimeline.frameAt10 },
+    { minute: 15 as const, frame: timeline.playerTimeline.frameAt15 },
+  ].filter(
+    (
+      checkpoint,
+    ): checkpoint is { minute: 10 | 15; frame: TimelineCheckpointFrame } =>
+      checkpoint.frame !== undefined,
+  );
+
+  if (checkpointFrames.length === 0) {
+    return null;
+  }
+
+  const role = match.player.role;
+  const lowCheckpoints = checkpointFrames.filter(({ minute, frame }) => {
+    const totalCs = getTotalCheckpointCs(frame);
+
+    return (
+      totalCs !== undefined &&
+      totalCs < getCheckpointCsThreshold(role, minute)
+    );
+  });
+
+  if (lowCheckpoints.length === 0) {
+    return null;
+  }
+
+  const lowCheckpointText = lowCheckpoints
+    .map(({ minute, frame }) => {
+      const totalCs = getTotalCheckpointCs(frame);
+      const threshold = getCheckpointCsThreshold(role, minute);
+
+      return `${minute}m CS ${formatNumber(totalCs ?? 0)} was below the fallback threshold of ${threshold}`;
+    })
+    .join("; ");
+  const severity: SignalSeverity =
+    lowCheckpoints.length === 2 ? "moderate" : "minor";
+  const confidence =
+    role !== "unknown" && checkpointFrames.length === 2 ? "medium" : "low";
+
+  return {
+    category: "farming_gold",
+    title: "Early economy checkpoint",
+    summary: `Timeline checkpoint data showed lower early CS than the cautious fallback threshold: ${lowCheckpointText}.`,
+    evidence: checkpointFrames.map(({ minute, frame }) =>
+      createTimelineCheckpointEvidence(match, frame, minute),
+    ),
+    confidence,
+    severity,
+    dataLimitations: [
+      "This uses fallback thresholds, not personal checkpoint benchmarks.",
+      "CS expectations vary by role, matchup, lane state, roams, and support/jungle context.",
+      "Timeline values do not explain why economy was low.",
+    ],
+  };
+}
+
 export function collectInitialMatchSignals(
   match: ImportedMatchSummary,
   benchmarks?: PlayerBenchmarkSnapshot[],
@@ -469,6 +592,7 @@ export function collectInitialMatchSignals(
     detectVisionSignal(match, visionBenchmark),
     detectKillParticipationSignal(match, killParticipationBenchmark),
     timeline ? detectPreObjectiveDeathSignal(match, timeline) : null,
+    timeline ? detectTimelineEconomyCheckpointSignal(match, timeline) : null,
   ]
     .filter((signal): signal is MatchAnalysisSignal => signal !== null)
     .sort(

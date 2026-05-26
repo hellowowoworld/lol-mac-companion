@@ -24,12 +24,56 @@ import {
 
 type RiotSmokeStatus = "idle" | "loading" | "success" | "empty" | "error";
 type RiotBatchImportStatus = "idle" | "loading" | "success" | "error";
+type EconomyCheckpointMinute = 10 | 15;
+type EconomyCheckpointFrame = NonNullable<
+  NonNullable<ImportedMatchSignalBundle["timeline"]>["playerTimeline"]["frameAt10"]
+>;
 
 const riotPlatformOptions: RiotPlatformRoute[] = ["na1", "euw1", "eun1", "kr"];
 
 const mockCoachingSignals = getMockCoachingSignals();
 const mockRiotImportedMatch = getMockRiotImportedMatchSummary();
 const mockRiotImportSignals = getMockRiotImportSignals();
+
+function getEconomyCheckpointFarmCount(
+  frame?: EconomyCheckpointFrame,
+): number | null {
+  if (
+    !frame ||
+    (frame.minionsKilled === undefined &&
+      frame.jungleMinionsKilled === undefined)
+  ) {
+    return null;
+  }
+
+  return (frame.minionsKilled ?? 0) + (frame.jungleMinionsKilled ?? 0);
+}
+
+function getEconomyCheckpointThreshold(
+  role: string,
+  minute: EconomyCheckpointMinute,
+): number {
+  if (role === "jungle") {
+    return minute === 10 ? 35 : 60;
+  }
+
+  if (role === "support") {
+    return minute === 10 ? 10 : 15;
+  }
+
+  return minute === 10 ? 55 : 85;
+}
+
+function getEconomyCheckpointStatus(
+  farmCount: number | null,
+  threshold: number,
+): "below threshold" | "meets threshold" | "unavailable" {
+  if (farmCount === null) {
+    return "unavailable";
+  }
+
+  return farmCount < threshold ? "below threshold" : "meets threshold";
+}
 
 const styles = {
   lab: {
@@ -295,6 +339,26 @@ export function ImportLab() {
     { label: "Frame at 15", frame: riotTimeline?.playerTimeline.frameAt15 },
     { label: "Frame at 20", frame: riotTimeline?.playerTimeline.frameAt20 },
   ];
+  const economyCheckpointRows =
+    riotSmokeMatch && riotTimeline
+      ? ([
+          { minute: 10, frame: riotTimeline.playerTimeline.frameAt10 },
+          { minute: 15, frame: riotTimeline.playerTimeline.frameAt15 },
+        ] as const).map(({ minute, frame }) => {
+          const farmCount = getEconomyCheckpointFarmCount(frame);
+          const threshold = getEconomyCheckpointThreshold(
+            riotSmokeMatch.player.role,
+            minute,
+          );
+
+          return {
+            minute,
+            farmCount,
+            threshold,
+            status: getEconomyCheckpointStatus(farmCount, threshold),
+          };
+        })
+      : [];
 
   return (
     <div style={styles.lab}>
@@ -593,58 +657,105 @@ export function ImportLab() {
             </section>
 
             {riotTimeline ? (
-              <section
-                style={styles.futureCard}
-                aria-labelledby="riot-frame-debug-title"
-              >
-                <header style={styles.sectionHeader}>
-                  <h3 id="riot-frame-debug-title" style={styles.futureTitle}>
-                    Timeline frame snapshots (dev-only debug)
-                  </h3>
-                  <p style={styles.cardDescription}>
-                    Raw mapped frame checkpoints for debugging timeline import.
-                    This is not coaching advice.
-                  </p>
-                </header>
+              <>
+                <section
+                  style={styles.futureCard}
+                  aria-labelledby="riot-frame-debug-title"
+                >
+                  <header style={styles.sectionHeader}>
+                    <h3 id="riot-frame-debug-title" style={styles.futureTitle}>
+                      Timeline frame snapshots (dev-only debug)
+                    </h3>
+                    <p style={styles.cardDescription}>
+                      Raw mapped frame checkpoints for debugging timeline import.
+                      This is not coaching advice.
+                    </p>
+                  </header>
 
-                <div style={styles.signalMeta}>
-                  {riotTimelineFrames.map(({ label, frame }) => (
-                    <span key={label}>
-                      {label}: {frame ? "Available" : "Missing"}
-                    </span>
-                  ))}
-                </div>
+                  <div style={styles.signalMeta}>
+                    {riotTimelineFrames.map(({ label, frame }) => (
+                      <span key={label}>
+                        {label}: {frame ? "Available" : "Missing"}
+                      </span>
+                    ))}
+                  </div>
 
-                <div style={styles.cardGrid}>
-                  {riotTimelineFrames
-                    .filter(({ frame }) => frame !== undefined)
-                    .map(({ label, frame }) => (
-                      <article key={label} style={styles.signalCard}>
-                        <h4 style={styles.cardTitle}>{label}</h4>
+                  <div style={styles.cardGrid}>
+                    {riotTimelineFrames
+                      .filter(({ frame }) => frame !== undefined)
+                      .map(({ label, frame }) => (
+                        <article key={label} style={styles.signalCard}>
+                          <h4 style={styles.cardTitle}>{label}</h4>
+                          <div style={styles.signalMeta}>
+                            <span>Timestamp: {frame?.timestampSeconds}s</span>
+                            {frame?.level !== undefined ? (
+                              <span>Level: {frame.level}</span>
+                            ) : null}
+                            {frame?.totalGold !== undefined ? (
+                              <span>Total gold: {frame.totalGold}</span>
+                            ) : null}
+                            {frame?.xp !== undefined ? (
+                              <span>XP: {frame.xp}</span>
+                            ) : null}
+                            {frame?.minionsKilled !== undefined ? (
+                              <span>Minions: {frame.minionsKilled}</span>
+                            ) : null}
+                            {frame?.jungleMinionsKilled !== undefined ? (
+                              <span>
+                                Jungle minions: {frame.jungleMinionsKilled}
+                              </span>
+                            ) : null}
+                          </div>
+                        </article>
+                      ))}
+                  </div>
+                </section>
+
+                <section
+                  style={styles.futureCard}
+                  aria-labelledby="riot-economy-debug-title"
+                >
+                  <header style={styles.sectionHeader}>
+                    <h3
+                      id="riot-economy-debug-title"
+                      style={styles.futureTitle}
+                    >
+                      Dev-only economy checkpoint debug
+                    </h3>
+                    <p style={styles.cardDescription}>
+                      This explains whether the Early economy checkpoint signal
+                      should fire. It is not coaching advice.
+                    </p>
+                  </header>
+
+                  <div style={styles.signalMeta}>
+                    <span>Player role: {riotSmokeMatch.player.role}</span>
+                  </div>
+
+                  <div style={styles.cardGrid}>
+                    {economyCheckpointRows.map((checkpoint) => (
+                      <article
+                        key={`${checkpoint.minute}m-economy-debug`}
+                        style={styles.signalCard}
+                      >
+                        <h4 style={styles.cardTitle}>
+                          {checkpoint.minute}m checkpoint
+                        </h4>
                         <div style={styles.signalMeta}>
-                          <span>Timestamp: {frame?.timestampSeconds}s</span>
-                          {frame?.level !== undefined ? (
-                            <span>Level: {frame.level}</span>
-                          ) : null}
-                          {frame?.totalGold !== undefined ? (
-                            <span>Total gold: {frame.totalGold}</span>
-                          ) : null}
-                          {frame?.xp !== undefined ? (
-                            <span>XP: {frame.xp}</span>
-                          ) : null}
-                          {frame?.minionsKilled !== undefined ? (
-                            <span>Minions: {frame.minionsKilled}</span>
-                          ) : null}
-                          {frame?.jungleMinionsKilled !== undefined ? (
-                            <span>
-                              Jungle minions: {frame.jungleMinionsKilled}
-                            </span>
-                          ) : null}
+                          <span>
+                            Total farm:{" "}
+                            {checkpoint.farmCount ?? "unavailable"}
+                          </span>
+                          <span>
+                            Fallback threshold: {checkpoint.threshold}
+                          </span>
+                          <span>Status: {checkpoint.status}</span>
                         </div>
                       </article>
                     ))}
-                </div>
-              </section>
+                  </div>
+                </section>
+              </>
             ) : null}
           </>
         ) : null}
