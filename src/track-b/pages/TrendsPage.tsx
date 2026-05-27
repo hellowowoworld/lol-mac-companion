@@ -7,8 +7,8 @@ import {
   saveRiotProfile,
   type RiotProfile,
 } from "../../core/providers/riot/riot-profile.storage";
-import { CoachingReviewPreview } from "../coaching/components/CoachingReviewPreview";
-import { buildDeterministicCoachingReview } from "../coaching/coaching.review";
+import { CoachingInsightPreview } from "../coaching/components/CoachingInsightPreview";
+import { buildCoachingInsightsFromSignals } from "../coaching/coaching-insights";
 import { ImportLab } from "../matches/components/ImportLab";
 import { loadImportedMatchBundles } from "../matches/match-import.storage";
 import {
@@ -551,12 +551,13 @@ export function TrendsPage() {
     ? buildTrendCards(records)
     : [];
   const latestImportedBundle = importedMatchBundles[0];
-  const latestImportedReview = latestImportedBundle
-    ? buildDeterministicCoachingReview({
-        matchId: latestImportedBundle.matchId ?? undefined,
-        signals: latestImportedBundle.signals,
+  const latestCoachingInsights = latestImportedBundle
+    ? buildCoachingInsightsFromSignals({
+        latestBundle: latestImportedBundle,
+        recentBundles: importedMatchBundles,
       })
-    : null;
+    : [];
+  const primaryCoachingInsight = latestCoachingInsights[0] ?? null;
   const isProfileImportLoading = profileImportStatus === "loading";
   const isShowingRiotProfileForm = !riotProfile || isEditingRiotProfile;
 
@@ -572,14 +573,14 @@ export function TrendsPage() {
         </p>
       </header>
 
-      <section aria-labelledby="latest-imported-review-title">
+      <section aria-labelledby="latest-coaching-insight-title">
         <header style={styles.sectionHeader}>
-          <h2 id="latest-imported-review-title" style={styles.sectionTitle}>
-            Latest imported review
+          <h2 id="latest-coaching-insight-title" style={styles.sectionTitle}>
+            Latest coaching insight
           </h2>
           <p style={styles.cardDescription}>
-            Evidence-based preview from the most recent locally imported Riot
-            match and generated signals.
+            User-facing interpretation from the most recent locally imported
+            Riot match and recent local history.
           </p>
         </header>
 
@@ -601,16 +602,14 @@ export function TrendsPage() {
                 Match ID: {latestImportedBundle.matchId ?? "Unknown"}
               </span>
             </div>
-            <CoachingReviewPreview
-              review={latestImportedReview}
-              variant="product"
-            />
+            <CoachingInsightPreview insight={primaryCoachingInsight} />
           </div>
         ) : (
           <article style={styles.emptyState}>
-            <h2 style={styles.emptyTitle}>No imported review yet</h2>
+            <h2 style={styles.emptyTitle}>No coaching insight yet</h2>
             <p style={styles.cardDescription}>
-              Import a recent Riot match to generate an evidence-based review.
+              Import a recent Riot match to generate an evidence-based coaching
+              insight.
             </p>
           </article>
         )}
