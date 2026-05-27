@@ -229,9 +229,9 @@ export function ReviewPage() {
         <p style={styles.eyebrow}>Track B</p>
         <h1 style={styles.title}>Review</h1>
         <p style={styles.intro}>
-          Review after each game to build a useful coaching history. This is
-          still a manual bootstrap loop; later, match import and grounded
-          coaching will reduce how much you need to type.
+          Manual reflection is a fallback/dev scaffold for adding context when
+          match import is missing or incomplete. The long-term coaching path is
+          imported match analysis with grounded review signals.
         </p>
       </header>
 
@@ -239,12 +239,13 @@ export function ReviewPage() {
         {!currentRecord ? (
           <article style={styles.emptyState} aria-label="Current review status">
             <p style={styles.emptyLead}>
-              Review after each game to build a useful coaching history.
+              Manual reflections are available when match import is missing or
+              when you want to add context.
             </p>
             <ul style={styles.statusList}>
-              <li>V1 is manual reflection only.</li>
-              <li>No match import yet.</li>
-              <li>No automatic coaching yet.</li>
+              <li>Imported match review is handled from Trends.</li>
+              <li>Manual entries are useful bootstrap/fallback context.</li>
+              <li>No automatic coaching provider yet.</li>
             </ul>
           </article>
         ) : (

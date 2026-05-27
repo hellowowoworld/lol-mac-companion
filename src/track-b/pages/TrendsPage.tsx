@@ -566,9 +566,9 @@ export function TrendsPage() {
         <p style={styles.eyebrow}>Track B</p>
         <h1 style={styles.title}>Trends</h1>
         <p style={styles.intro}>
-          Evidence-based review previews from imported Riot matches, with
-          manual reflections kept as a low-confidence fallback while the
-          coaching loop is still early.
+          Imported Riot match history powers local personal benchmarks and the
+          evidence-based review preview. Manual reflections remain available as
+          lower-confidence fallback context.
         </p>
       </header>
 
@@ -578,8 +578,8 @@ export function TrendsPage() {
             Latest imported review
           </h2>
           <p style={styles.cardDescription}>
-            Product-facing preview from the most recent locally imported Riot
-            match.
+            Evidence-based preview from the most recent locally imported Riot
+            match and generated signals.
           </p>
         </header>
 
@@ -746,9 +746,9 @@ export function TrendsPage() {
             Manual reflection trends
           </h2>
           <p style={styles.lowConfidenceNote}>
-            Manual reflection trends are a low-confidence fallback. They come
-            only from what you typed after games, not objective performance
-            analysis.
+            Manual reflection trends are lower-confidence fallback context. They
+            come only from what you typed after games, not imported match
+            evidence.
           </p>
           <div style={styles.metricBar}>
             <span style={styles.metricPill}>
@@ -814,8 +814,8 @@ export function TrendsPage() {
       <p style={styles.note}>
         Current coaching is deterministic and evidence-based. It uses imported
         match data, local benchmark history when available, and manual
-        reflections as fallback context; replay review and generated coaching
-        prose are still future work.
+        reflections as lower-confidence fallback context; replay review and
+        generated coaching prose are still future work.
       </p>
     </main>
   );
