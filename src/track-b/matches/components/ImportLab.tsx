@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 
 import type { RiotPlatformRoute } from "../../../core/providers/riot/riot.config";
+import {
+  loadRiotProfile,
+  saveRiotProfile,
+} from "../../../core/providers/riot/riot-profile.storage";
 import { CoachingReviewPreview } from "../../coaching/components/CoachingReviewPreview";
 import { buildDeterministicCoachingReview } from "../../coaching/coaching.review";
 import { getMockCoachingSignals } from "../../coaching/mockMatchAnalysis";
@@ -255,6 +259,13 @@ export function ImportLab() {
 
   useEffect(() => {
     setImportedMatchBundles(loadImportedMatchBundles());
+
+    const savedProfile = loadRiotProfile();
+    if (savedProfile) {
+      setRiotGameName(savedProfile.gameName);
+      setRiotTagLine(savedProfile.tagLine);
+      setRiotPlatformRoute(savedProfile.platformRoute);
+    }
   }, []);
 
   async function handleRiotSmokeSubmit(event: FormEvent<HTMLFormElement>) {
@@ -265,6 +276,12 @@ export function ImportLab() {
 
     try {
       const bundle = await importLatestMatchSignalBundleForRiotId({
+        gameName: riotGameName,
+        tagLine: riotTagLine,
+        platformRoute: riotPlatformRoute,
+      });
+
+      saveRiotProfile({
         gameName: riotGameName,
         tagLine: riotTagLine,
         platformRoute: riotPlatformRoute,
@@ -301,6 +318,12 @@ export function ImportLab() {
         tagLine: riotTagLine,
         platformRoute: riotPlatformRoute,
         count: 10,
+      });
+
+      saveRiotProfile({
+        gameName: riotGameName,
+        tagLine: riotTagLine,
+        platformRoute: riotPlatformRoute,
       });
 
       setRiotBatchImportResult(result);
