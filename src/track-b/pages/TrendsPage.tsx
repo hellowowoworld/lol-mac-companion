@@ -69,10 +69,10 @@ const mentalStateLabels: Record<MentalState | "not_provided", string> = {
 };
 
 const futureObjectiveSignals = [
-  "Match import",
-  "Head-to-head lane/jungle context",
-  "Objective timing",
-  "Benchmark comparisons",
+  "Deeper head-to-head lane and jungle context",
+  "Richer objective setup timing",
+  "Rank/global benchmark comparisons later",
+  "Session-level coaching trends",
   "Video/replay review later",
 ];
 const importedMatchesUpdatedEventName =
@@ -207,6 +207,31 @@ const styles = {
     fontSize: "1.1rem",
     lineHeight: 1.3,
   },
+  setupCard: {
+    display: "grid",
+    gap: "12px",
+    padding: "18px",
+    border: "1px solid rgba(248, 212, 136, 0.24)",
+    borderRadius: "8px",
+    background: "rgba(217, 164, 65, 0.075)",
+  },
+  setupActions: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "10px",
+  },
+  primaryButton: {
+    width: "fit-content",
+    minHeight: "42px",
+    border: "1px solid rgba(248, 212, 136, 0.38)",
+    borderRadius: "8px",
+    background: "rgba(217, 164, 65, 0.16)",
+    color: "#ffe0a1",
+    cursor: "pointer",
+    fontWeight: 800,
+    padding: "0 14px",
+  },
   futureCard: {
     display: "grid",
     gap: "10px",
@@ -236,6 +261,18 @@ const styles = {
     border: "1px solid rgba(255, 255, 255, 0.08)",
     borderRadius: "8px",
     background: "rgba(255, 255, 255, 0.02)",
+  },
+  devSummary: {
+    cursor: "pointer",
+    color: "#f5f7fb",
+    fontSize: "1.08rem",
+    fontWeight: 800,
+    lineHeight: 1.3,
+  },
+  devDetailsBody: {
+    display: "grid",
+    gap: "14px",
+    marginTop: "14px",
   },
 } satisfies Record<string, CSSProperties>;
 
@@ -325,6 +362,7 @@ export function TrendsPage() {
   const [importedMatchBundles, setImportedMatchBundles] = useState<
     ImportedMatchSignalBundle[]
   >([]);
+  const [isImportLabOpen, setIsImportLabOpen] = useState(false);
 
   useEffect(() => {
     setRecords(loadReviewRecords());
@@ -361,6 +399,7 @@ export function TrendsPage() {
         signals: latestImportedBundle.signals,
       })
     : null;
+  const shouldShowImportSetup = importedMatchBundles.length < 3;
 
   return (
     <main style={styles.page}>
@@ -368,61 +407,11 @@ export function TrendsPage() {
         <p style={styles.eyebrow}>Track B</p>
         <h1 style={styles.title}>Trends</h1>
         <p style={styles.intro}>
-          Manual reflection trends summarize what you reported after games.
+          Evidence-based review previews from imported Riot matches, with
+          manual reflections kept as a low-confidence fallback while the
+          coaching loop is still early.
         </p>
       </header>
-
-      <p style={styles.lowConfidenceNote}>
-        These trends come only from manual reflections. They are not objective
-        performance analysis yet.
-      </p>
-
-      <section aria-labelledby="manual-trends-title">
-        <header style={styles.sectionHeader}>
-          <h2 id="manual-trends-title" style={styles.sectionTitle}>
-            Manual reflection trends
-          </h2>
-          <div style={styles.metricBar}>
-            <span style={styles.metricPill}>
-              Total stored reviews: {records.length}
-            </span>
-          </div>
-        </header>
-      </section>
-
-      {!hasEnoughRecordsForWeakTrends ? (
-        <article style={styles.emptyState} aria-label="Not enough trend data">
-          <h2 style={styles.emptyTitle}>
-            Not enough manual review history yet
-          </h2>
-          <p style={styles.cardDescription}>
-            At least 2-3 reviews are needed for even weak manual trends.
-            {hasStoredRecords
-              ? " Add a few more reflections before treating any pattern as meaningful."
-              : " Submit post-game reflections to start building a local history."}
-          </p>
-        </article>
-      ) : (
-        <section style={styles.cardGrid} aria-label="Manual trend cards">
-          {trendCards.map((trend) => (
-            <article key={trend.title} style={styles.card}>
-              <h2 style={styles.cardTitle}>{trend.title}</h2>
-              <p style={styles.cardValue}>{trend.value}</p>
-              <p style={styles.cardDescription}>{trend.detail}</p>
-              <span style={styles.status}>Manual reflection data</span>
-            </article>
-          ))}
-        </section>
-      )}
-
-      <aside style={styles.futureCard} aria-label="Future objective signals">
-        <h2 style={styles.futureTitle}>Future objective signals</h2>
-        <ul style={styles.futureList}>
-          {futureObjectiveSignals.map((signal) => (
-            <li key={signal}>{signal}</li>
-          ))}
-        </ul>
-      </aside>
 
       <section aria-labelledby="latest-imported-review-title">
         <header style={styles.sectionHeader}>
@@ -460,6 +449,7 @@ export function TrendsPage() {
           </div>
         ) : (
           <article style={styles.emptyState}>
+            <h2 style={styles.emptyTitle}>No imported review yet</h2>
             <p style={styles.cardDescription}>
               Import a recent Riot match to generate an evidence-based review.
             </p>
@@ -467,22 +457,110 @@ export function TrendsPage() {
         )}
       </section>
 
-      <section style={styles.devSection} aria-labelledby="import-lab-title">
-        <header style={styles.sectionHeader}>
-          <h2 id="import-lab-title" style={styles.sectionTitle}>
-            Import lab
+      {shouldShowImportSetup ? (
+        <article
+          style={styles.setupCard}
+          aria-label="Import recent matches setup"
+        >
+          <h2 style={styles.emptyTitle}>
+            Import recent matches to personalize coaching
           </h2>
+          <p style={styles.cardDescription}>
+            Importing recent Riot matches enables local personal benchmarks and
+            gives reviews real match evidence. For now, the Riot ID form lives
+            in Developer/prototype tools below.
+          </p>
+          <div style={styles.setupActions}>
+            <button
+              type="button"
+              style={styles.primaryButton}
+              onClick={() => setIsImportLabOpen(true)}
+            >
+              Import last 10 matches
+            </button>
+            <span style={styles.status}>
+              Imported matches: {importedMatchBundles.length}
+            </span>
+          </div>
+        </article>
+      ) : null}
+
+      <section aria-labelledby="manual-trends-title">
+        <header style={styles.sectionHeader}>
+          <h2 id="manual-trends-title" style={styles.sectionTitle}>
+            Manual reflection trends
+          </h2>
+          <p style={styles.lowConfidenceNote}>
+            Manual reflection trends are a low-confidence fallback. They come
+            only from what you typed after games, not objective performance
+            analysis.
+          </p>
+          <div style={styles.metricBar}>
+            <span style={styles.metricPill}>
+              Total stored reviews: {records.length}
+            </span>
+          </div>
+        </header>
+      </section>
+
+      {!hasEnoughRecordsForWeakTrends ? (
+        <article style={styles.emptyState} aria-label="Not enough trend data">
+          <h2 style={styles.emptyTitle}>
+            Not enough manual review history yet
+          </h2>
+          <p style={styles.cardDescription}>
+            At least 2-3 reviews are needed for even weak manual trends.
+            {hasStoredRecords
+              ? " Add a few more reflections before treating any pattern as meaningful."
+              : " Submit post-game reflections to start building a local history."}
+          </p>
+        </article>
+      ) : (
+        <section style={styles.cardGrid} aria-label="Manual trend cards">
+          {trendCards.map((trend) => (
+            <article key={trend.title} style={styles.card}>
+              <h2 style={styles.cardTitle}>{trend.title}</h2>
+              <p style={styles.cardValue}>{trend.value}</p>
+              <p style={styles.cardDescription}>{trend.detail}</p>
+              <span style={styles.status}>Manual reflection data</span>
+            </article>
+          ))}
+        </section>
+      )}
+
+      <aside style={styles.futureCard} aria-label="Future coaching signals">
+        <h2 style={styles.futureTitle}>Future coaching signals</h2>
+        <ul style={styles.futureList}>
+          {futureObjectiveSignals.map((signal) => (
+            <li key={signal}>{signal}</li>
+          ))}
+        </ul>
+      </aside>
+
+      <details
+        style={styles.devSection}
+        open={isImportLabOpen}
+        onToggle={(event) =>
+          setIsImportLabOpen(event.currentTarget.open)
+        }
+      >
+        <summary style={styles.devSummary}>
+          Developer/prototype tools
+        </summary>
+        <div style={styles.devDetailsBody}>
           <p style={styles.cardDescription}>
             Dev-only Track B prototype tooling for Riot import, local benchmark
             visibility, and generated signal inspection.
           </p>
-        </header>
-        <ImportLab />
-      </section>
+          <ImportLab />
+        </div>
+      </details>
 
       <p style={styles.note}>
-        No chart data, coaching advice, Riot match import, replay review, or
-        benchmark comparison is being generated here yet.
+        Current coaching is deterministic and evidence-based. It uses imported
+        match data, local benchmark history when available, and manual
+        reflections as fallback context; replay review and generated coaching
+        prose are still future work.
       </p>
     </main>
   );
