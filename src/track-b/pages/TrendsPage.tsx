@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, FormEvent } from "react";
 
+import type { RiotPlatformRoute } from "../../core/providers/riot/riot.config";
+import {
+  loadRiotProfile,
+  saveRiotProfile,
+  type RiotProfile,
+} from "../../core/providers/riot/riot-profile.storage";
 import { CoachingReviewPreview } from "../coaching/components/CoachingReviewPreview";
 import { buildDeterministicCoachingReview } from "../coaching/coaching.review";
 import { ImportLab } from "../matches/components/ImportLab";
 import { loadImportedMatchBundles } from "../matches/match-import.storage";
-import type { ImportedMatchSignalBundle } from "../matches/match-import.service";
+import {
+  importRecentMatchSignalBundlesForRiotId,
+  type ImportedMatchSignalBundle,
+  type ImportRecentMatchSignalBundlesResult,
+} from "../matches/match-import.service";
 import { loadReviewRecords } from "../review/review.storage";
 import type { PostGameReviewRecord } from "../review/review.storage";
 import type {
@@ -27,6 +37,7 @@ type CountableValue =
   | NextGameFocus
   | ReflectionProblem
   | "not_provided";
+type ProfileImportStatus = "idle" | "loading" | "success" | "error";
 
 const problemLabels: Record<ReflectionProblem, string> = {
   lane_trading: "Lane trading",
@@ -77,6 +88,7 @@ const futureObjectiveSignals = [
 ];
 const importedMatchesUpdatedEventName =
   "lol-companion:imported-matches-updated";
+const riotPlatformOptions: RiotPlatformRoute[] = ["na1", "euw1", "eun1", "kr"];
 
 const styles = {
   page: {
@@ -232,6 +244,59 @@ const styles = {
     fontWeight: 800,
     padding: "0 14px",
   },
+  secondaryButton: {
+    width: "fit-content",
+    minHeight: "42px",
+    border: "1px solid rgba(255, 255, 255, 0.12)",
+    borderRadius: "8px",
+    background: "rgba(255, 255, 255, 0.045)",
+    color: "#dde5f0",
+    cursor: "pointer",
+    fontWeight: 800,
+    padding: "0 14px",
+  },
+  buttonDisabled: {
+    cursor: "not-allowed",
+    opacity: 0.62,
+  },
+  setupForm: {
+    display: "grid",
+    gap: "12px",
+  },
+  formGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+    gap: "12px",
+  },
+  label: {
+    display: "grid",
+    gap: "6px",
+    color: "#f5f7fb",
+    fontWeight: 800,
+  },
+  labelText: {
+    fontSize: "0.86rem",
+  },
+  input: {
+    width: "100%",
+    minHeight: "42px",
+    border: "1px solid rgba(255, 255, 255, 0.12)",
+    borderRadius: "8px",
+    background: "rgba(10, 14, 22, 0.72)",
+    color: "#f5f7fb",
+    padding: "10px 12px",
+    outline: "none",
+  },
+  setupResult: {
+    margin: 0,
+    color: "#f5f7fb",
+    lineHeight: 1.5,
+  },
+  setupError: {
+    margin: 0,
+    color: "#ffb4a8",
+    lineHeight: 1.5,
+  },
   futureCard: {
     display: "grid",
     gap: "10px",
@@ -362,11 +427,32 @@ export function TrendsPage() {
   const [importedMatchBundles, setImportedMatchBundles] = useState<
     ImportedMatchSignalBundle[]
   >([]);
+  const [riotProfile, setRiotProfile] = useState<RiotProfile | null>(null);
+  const [riotGameName, setRiotGameName] = useState("");
+  const [riotTagLine, setRiotTagLine] = useState("");
+  const [riotPlatformRoute, setRiotPlatformRoute] =
+    useState<RiotPlatformRoute>("na1");
+  const [isEditingRiotProfile, setIsEditingRiotProfile] = useState(false);
+  const [riotProfileError, setRiotProfileError] = useState("");
+  const [profileImportStatus, setProfileImportStatus] =
+    useState<ProfileImportStatus>("idle");
+  const [profileImportResult, setProfileImportResult] =
+    useState<ImportRecentMatchSignalBundlesResult | null>(null);
+  const [profileImportError, setProfileImportError] = useState("");
   const [isImportLabOpen, setIsImportLabOpen] = useState(false);
 
   useEffect(() => {
     setRecords(loadReviewRecords());
     setImportedMatchBundles(loadImportedMatchBundles());
+
+    const savedProfile = loadRiotProfile();
+    setRiotProfile(savedProfile);
+
+    if (savedProfile) {
+      setRiotGameName(savedProfile.gameName);
+      setRiotTagLine(savedProfile.tagLine);
+      setRiotPlatformRoute(savedProfile.platformRoute);
+    }
   }, []);
 
   useEffect(() => {
@@ -387,6 +473,78 @@ export function TrendsPage() {
     };
   }, []);
 
+  function handleRiotProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const trimmedGameName = riotGameName.trim();
+    const trimmedTagLine = riotTagLine.trim();
+
+    if (!trimmedGameName || !trimmedTagLine) {
+      setRiotProfileError("Enter both Riot ID and tag before saving.");
+      return;
+    }
+
+    const savedProfile = saveRiotProfile({
+      gameName: trimmedGameName,
+      tagLine: trimmedTagLine,
+      platformRoute: riotPlatformRoute,
+    });
+
+    setRiotProfile(savedProfile);
+    setRiotGameName(savedProfile.gameName);
+    setRiotTagLine(savedProfile.tagLine);
+    setRiotPlatformRoute(savedProfile.platformRoute);
+    setRiotProfileError("");
+    setProfileImportResult(null);
+    setProfileImportError("");
+    setProfileImportStatus("idle");
+    setIsEditingRiotProfile(false);
+  }
+
+  function handleEditRiotProfileClick() {
+    if (riotProfile) {
+      setRiotGameName(riotProfile.gameName);
+      setRiotTagLine(riotProfile.tagLine);
+      setRiotPlatformRoute(riotProfile.platformRoute);
+    }
+
+    setRiotProfileError("");
+    setIsEditingRiotProfile(true);
+  }
+
+  async function handleProfileImportClick() {
+    if (!riotProfile) {
+      setProfileImportError("Save a Riot profile before importing matches.");
+      setProfileImportStatus("error");
+      return;
+    }
+
+    setProfileImportStatus("loading");
+    setProfileImportResult(null);
+    setProfileImportError("");
+
+    try {
+      const result = await importRecentMatchSignalBundlesForRiotId({
+        gameName: riotProfile.gameName,
+        tagLine: riotProfile.tagLine,
+        platformRoute: riotProfile.platformRoute,
+        count: 10,
+      });
+
+      setProfileImportResult(result);
+      setImportedMatchBundles(loadImportedMatchBundles());
+      window.dispatchEvent(new Event(importedMatchesUpdatedEventName));
+      setProfileImportStatus("success");
+    } catch (error) {
+      setProfileImportError(
+        error instanceof Error
+          ? error.message
+          : "Recent match import failed for an unknown reason.",
+      );
+      setProfileImportStatus("error");
+    }
+  }
+
   const hasStoredRecords = records.length > 0;
   const hasEnoughRecordsForWeakTrends = records.length >= 2;
   const trendCards = hasEnoughRecordsForWeakTrends
@@ -399,7 +557,8 @@ export function TrendsPage() {
         signals: latestImportedBundle.signals,
       })
     : null;
-  const shouldShowImportSetup = importedMatchBundles.length < 3;
+  const isProfileImportLoading = profileImportStatus === "loading";
+  const isShowingRiotProfileForm = !riotProfile || isEditingRiotProfile;
 
   return (
     <main style={styles.page}>
@@ -457,33 +616,129 @@ export function TrendsPage() {
         )}
       </section>
 
-      {shouldShowImportSetup ? (
-        <article
-          style={styles.setupCard}
-          aria-label="Import recent matches setup"
-        >
-          <h2 style={styles.emptyTitle}>
-            Import recent matches to personalize coaching
-          </h2>
-          <p style={styles.cardDescription}>
-            Importing recent Riot matches enables local personal benchmarks and
-            gives reviews real match evidence. For now, the Riot ID form lives
-            in Developer/prototype tools below.
-          </p>
-          <div style={styles.setupActions}>
-            <button
-              type="button"
-              style={styles.primaryButton}
-              onClick={() => setIsImportLabOpen(true)}
-            >
-              Import last 10 matches
-            </button>
-            <span style={styles.status}>
-              Imported matches: {importedMatchBundles.length}
-            </span>
-          </div>
-        </article>
-      ) : null}
+      <article style={styles.setupCard} aria-label="Riot profile setup">
+        <h2 style={styles.emptyTitle}>
+          Import recent matches to personalize coaching
+        </h2>
+        <p style={styles.cardDescription}>
+          Imported match history enables local personal benchmarks and
+          evidence-based reviews. This saves only your Riot ID, tag, and
+          platform route; it never stores an API key.
+        </p>
+
+        {isShowingRiotProfileForm ? (
+          <form style={styles.setupForm} onSubmit={handleRiotProfileSubmit}>
+            <div style={styles.formGrid}>
+              <label style={styles.label}>
+                <span style={styles.labelText}>Riot ID</span>
+                <input
+                  style={styles.input}
+                  value={riotGameName}
+                  onChange={(event) => setRiotGameName(event.target.value)}
+                  placeholder="Game name"
+                />
+              </label>
+              <label style={styles.label}>
+                <span style={styles.labelText}>Tag</span>
+                <input
+                  style={styles.input}
+                  value={riotTagLine}
+                  onChange={(event) => setRiotTagLine(event.target.value)}
+                  placeholder="NA1"
+                />
+              </label>
+              <label style={styles.label}>
+                <span style={styles.labelText}>Platform</span>
+                <select
+                  style={styles.input}
+                  value={riotPlatformRoute}
+                  onChange={(event) =>
+                    setRiotPlatformRoute(
+                      event.target.value as RiotPlatformRoute,
+                    )
+                  }
+                >
+                  {riotPlatformOptions.map((platformRoute) => (
+                    <option key={platformRoute} value={platformRoute}>
+                      {platformRoute}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {riotProfileError ? (
+              <p style={styles.setupError}>{riotProfileError}</p>
+            ) : null}
+            <div style={styles.setupActions}>
+              <button type="submit" style={styles.primaryButton}>
+                Save Riot profile
+              </button>
+              {riotProfile ? (
+                <button
+                  type="button"
+                  style={styles.secondaryButton}
+                  onClick={() => setIsEditingRiotProfile(false)}
+                >
+                  Cancel
+                </button>
+              ) : null}
+            </div>
+          </form>
+        ) : (
+          <>
+            <div style={styles.metricBar}>
+              <span style={styles.metricPill}>
+                Riot ID: {riotProfile.gameName}#{riotProfile.tagLine}
+              </span>
+              <span style={styles.metricPill}>
+                Platform: {riotProfile.platformRoute}
+              </span>
+              <span style={styles.metricPill}>
+                Imported matches: {importedMatchBundles.length}
+              </span>
+            </div>
+            <div style={styles.setupActions}>
+              <button
+                type="button"
+                style={{
+                  ...styles.primaryButton,
+                  ...(isProfileImportLoading ? styles.buttonDisabled : {}),
+                }}
+                disabled={isProfileImportLoading}
+                onClick={handleProfileImportClick}
+              >
+                {isProfileImportLoading
+                  ? "Importing..."
+                  : "Import recent matches"}
+              </button>
+              <button
+                type="button"
+                style={styles.secondaryButton}
+                onClick={handleEditRiotProfileClick}
+              >
+                Edit Riot profile
+              </button>
+            </div>
+            {profileImportResult ? (
+              <p style={styles.setupResult}>
+                Imported {profileImportResult.importedCount}; skipped{" "}
+                {profileImportResult.skippedCount}; failed{" "}
+                {profileImportResult.failedCount}.
+              </p>
+            ) : null}
+            {profileImportResult?.errors.length ? (
+              <ul style={styles.futureList}>
+                {profileImportResult.errors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            ) : null}
+            {profileImportError ? (
+              <p style={styles.setupError}>{profileImportError}</p>
+            ) : null}
+          </>
+        )}
+      </article>
 
       <section aria-labelledby="manual-trends-title">
         <header style={styles.sectionHeader}>
