@@ -1,4 +1,5 @@
 import type { ConceptId } from "../concept.types";
+import type { DeepConceptSpec } from "../concept-spec.types";
 
 type ConfidenceLevel = "low" | "medium" | "high";
 type ObjectiveSetupEpisode =
@@ -33,13 +34,8 @@ type ObjectiveSetupNoCallReason =
 type PresenceStatus = "event_present" | "frame_present" | "not_present" | "unknown";
 type ReadinessStatus = "ready" | "partly_ready" | "unready" | "unknown";
 
-type ObjectiveSetupConceptSpec = {
+type ObjectiveSetupConceptSpec = DeepConceptSpec<{
   conceptId: "objective_setup";
-  displayName: string;
-  definition: string;
-  includes: string[];
-  excludes: string[];
-  ownerRule: string;
   surfaceGate: {
     v1OwnerCardMinimumConfidence: ConfidenceLevel;
     lowConfidenceBehavior: string;
@@ -92,7 +88,7 @@ type ObjectiveSetupConceptSpec = {
     v2: string[];
     deferAvoid: string[];
   };
-};
+}>;
 
 export const objectiveSetupSpec = {
   conceptId: "objective_setup",
