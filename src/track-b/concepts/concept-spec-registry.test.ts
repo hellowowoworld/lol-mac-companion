@@ -7,7 +7,10 @@ import {
   hasConceptSpec,
 } from "./concept-spec-registry";
 import { deathTimingSpec } from "./death-timing/death-timing.definition";
+import { draftMatchupSpec } from "./draft-matchup/draft-matchup.definition";
 import { earlyEconomySpec } from "./early-economy/early-economy.definition";
+import { junglePressureSpec } from "./jungle-pressure/jungle-pressure.definition";
+import { laneStabilitySpec } from "./lane-stability/lane-stability.definition";
 import { objectiveSetupSpec } from "./objective-setup/objective-setup.definition";
 import { resetTempoSpec } from "./reset-tempo/reset-tempo.definition";
 import { shutdownHandlingSpec } from "./shutdown-handling/shutdown-handling.definition";
@@ -16,7 +19,10 @@ import { waveStateSpec } from "./wave-state/wave-state.definition";
 describe("conceptSpecRegistry", () => {
   it("includes deep concept specs", () => {
     expect(conceptSpecRegistry.death_timing).toBe(deathTimingSpec);
+    expect(conceptSpecRegistry.draft_matchup).toBe(draftMatchupSpec);
     expect(conceptSpecRegistry.early_economy).toBe(earlyEconomySpec);
+    expect(conceptSpecRegistry.jungle_pressure).toBe(junglePressureSpec);
+    expect(conceptSpecRegistry.lane_stability).toBe(laneStabilitySpec);
     expect(conceptSpecRegistry.objective_setup).toBe(objectiveSetupSpec);
     expect(conceptSpecRegistry.reset_tempo).toBe(resetTempoSpec);
     expect(conceptSpecRegistry.shutdown_handling).toBe(shutdownHandlingSpec);
@@ -25,7 +31,10 @@ describe("conceptSpecRegistry", () => {
 
   it("returns registered specs", () => {
     expect(getConceptSpec("death_timing")).toBe(deathTimingSpec);
+    expect(getConceptSpec("draft_matchup")).toBe(draftMatchupSpec);
     expect(getConceptSpec("early_economy")).toBe(earlyEconomySpec);
+    expect(getConceptSpec("jungle_pressure")).toBe(junglePressureSpec);
+    expect(getConceptSpec("lane_stability")).toBe(laneStabilitySpec);
     expect(getConceptSpec("objective_setup")).toBe(objectiveSetupSpec);
     expect(getConceptSpec("reset_tempo")).toBe(resetTempoSpec);
     expect(getConceptSpec("shutdown_handling")).toBe(shutdownHandlingSpec);
@@ -34,7 +43,10 @@ describe("conceptSpecRegistry", () => {
 
   it("reports registered concepts as having deep specs", () => {
     expect(hasConceptSpec("death_timing")).toBe(true);
+    expect(hasConceptSpec("draft_matchup")).toBe(true);
     expect(hasConceptSpec("early_economy")).toBe(true);
+    expect(hasConceptSpec("jungle_pressure")).toBe(true);
+    expect(hasConceptSpec("lane_stability")).toBe(true);
     expect(hasConceptSpec("objective_setup")).toBe(true);
     expect(hasConceptSpec("reset_tempo")).toBe(true);
     expect(hasConceptSpec("shutdown_handling")).toBe(true);
@@ -42,8 +54,8 @@ describe("conceptSpecRegistry", () => {
   });
 
   it("reports known concepts without deep specs as missing", () => {
-    expect(hasConceptSpec("lane_stability")).toBe(false);
-    expect(getConceptSpec("lane_stability")).toBeNull();
+    expect(hasConceptSpec("vision_fog")).toBe(false);
+    expect(getConceptSpec("vision_fog")).toBeNull();
   });
 
   it("keeps the lightweight concept registry independent from deep specs", () => {
