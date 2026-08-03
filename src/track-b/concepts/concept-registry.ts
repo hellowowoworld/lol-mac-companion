@@ -1,9 +1,9 @@
 import type {
-  ConceptDefinition,
   ConceptId,
   ConceptLayer,
   ConceptPhase,
   ConceptSurface,
+  LightweightConceptDefinition,
 } from "./concept.types";
 
 const commonForbiddenClaims = [
@@ -27,7 +27,7 @@ function defineConcept(params: {
   coachingFocusOptions?: string[];
   forbiddenClaims?: string[];
   notes?: string[];
-}): ConceptDefinition {
+}): LightweightConceptDefinition {
   return {
     layer: "gameplay",
     requiredSignals: [],
@@ -42,7 +42,7 @@ function defineConcept(params: {
   };
 }
 
-export const conceptRegistry: Record<ConceptId, ConceptDefinition> = {
+export const conceptRegistry: Record<ConceptId, LightweightConceptDefinition> = {
   death_timing: defineConcept({
     id: "death_timing",
     displayName: "Death timing",

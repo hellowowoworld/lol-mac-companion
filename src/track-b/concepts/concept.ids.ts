@@ -1,0 +1,25 @@
+export const conceptIds = [
+  "death_timing",
+  "objective_setup",
+  "early_economy",
+  "reset_tempo",
+  "wave_state",
+  "lane_stability",
+  "jungle_pressure",
+  "draft_matchup",
+  "vision_fog",
+  "side_rotation",
+  "fight_selection",
+  "objective_trade",
+  "play_behind",
+  "lead_conversion",
+  "shutdown_handling",
+  "champion_comfort",
+  "teamfight_positioning",
+  "focus_adherence",
+  "team_sync",
+  "prio_pressure",
+  "session_quality",
+] as const;
+
+export type ConceptId = (typeof conceptIds)[number];

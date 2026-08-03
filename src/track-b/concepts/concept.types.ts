@@ -1,28 +1,13 @@
-export const conceptIds = [
-  "death_timing",
-  "objective_setup",
-  "early_economy",
-  "lane_stability",
-  "vision_fog",
-  "fight_selection",
-  "lead_conversion",
-  "champion_comfort",
-  "jungle_pressure",
-  "draft_matchup",
-  "teamfight_positioning",
-  "wave_state",
-  "reset_tempo",
-  "prio_pressure",
-  "side_rotation",
-  "objective_trade",
-  "play_behind",
-  "shutdown_handling",
-  "team_sync",
-  "focus_adherence",
-  "session_quality",
-] as const;
+import type { ConfidenceBreakdown, ConfidenceLevel } from "./confidence";
+import { conceptIds, type ConceptId } from "./concept.ids";
+import type { DerivedEpisodeType } from "./derived-episode.ids";
+import type { EvidenceAtomId } from "./evidence-atom.ids";
+import type { ImplementationBoundary } from "./implementation-stages";
+import type { NoCallReason } from "./no-call-reasons";
+import type { RelationTemplateId } from "./relation-template.ids";
+import type { TrendLabel } from "./trend-labels";
 
-export type ConceptId = (typeof conceptIds)[number];
+export { conceptIds, type ConceptId } from "./concept.ids";
 
 export type ConceptLayer = "gameplay" | "meta";
 
@@ -30,7 +15,7 @@ export type ConceptSurface = "primary" | "secondary_tag_only" | "deferred";
 
 export type ConceptPhase = "v1" | "v1_5" | "v2" | "defer";
 
-export interface ConceptDefinition {
+export interface LightweightConceptDefinition {
   id: ConceptId;
   displayName: string;
   layer: ConceptLayer;
@@ -45,6 +30,32 @@ export interface ConceptDefinition {
   notes?: string[];
 }
 
+export interface ConceptDefinition {
+  conceptId: ConceptId;
+  displayName: string;
+  description: string;
+  ownerGrade: boolean;
+  requiresTimeline: boolean;
+  includes: string[];
+  excludes: string[];
+  ownerRule: string;
+  deferTo: ConceptId[];
+  secondaryTagCandidates: ConceptId[];
+  requiredEvidenceAtoms: EvidenceAtomId[];
+  supportingEvidenceAtoms: EvidenceAtomId[];
+  weakeningEvidenceAtoms: EvidenceAtomId[];
+  derivedEpisodeTypes: DerivedEpisodeType[];
+  relationTemplateIds: RelationTemplateId[];
+  noCallReasons: NoCallReason[];
+  forbiddenClaims: string[];
+  trendLabels: TrendLabel[];
+  implementationBoundary: ImplementationBoundary;
+  userFacingWordingTemplates: Partial<Record<ConfidenceLevel, string>>;
+  debugOnlyFields: string[];
+}
+
+export type ConceptDefinitionSpec = ConceptDefinition;
+
 export type EvidenceAtomKind =
   | "measured_fact"
   | "derived_episode"
@@ -54,6 +65,7 @@ export type EvidenceAtomKind =
 
 export interface EvidenceAtom {
   id: string;
+  atomId?: EvidenceAtomId;
   kind: EvidenceAtomKind;
   label: string;
   source:
@@ -66,25 +78,57 @@ export interface EvidenceAtom {
     | "derived";
   value?: unknown;
   confidence?: "low" | "medium" | "high";
+  metadata?: unknown;
+}
+
+export interface DerivedEpisode {
+  id: string;
+  episodeType: DerivedEpisodeType;
+  conceptId: ConceptId;
+  evidenceAtomIds: string[];
+  confidence: ConfidenceBreakdown;
+  noCallReason?: NoCallReason;
+  debug?: unknown;
 }
 
 export interface ConceptEpisode {
   id: string;
   conceptId: ConceptId;
+  primaryOwnerConceptId: ConceptId;
   secondaryConceptIds: ConceptId[];
-  scope: "single_match" | "recent_trend" | "improvement_check" | "no_call";
+  scope: TrendLabel | "no_call";
   evidenceAtomIds: string[];
-  confidence: "low" | "medium" | "high";
+  derivedEpisodeIds?: string[];
+  relationEdgeIds?: string[];
+  confidence: ConfidenceLevel;
+  confidenceBreakdown?: ConfidenceBreakdown;
+  suppressedBy?: ConceptId;
+  contradictedBy?: string[];
+  noCallReason?: NoCallReason;
   nullReason?: string;
 }
 
 export interface RelationEdge {
   id: string;
-  templateId: string;
+  templateId: RelationTemplateId | string;
   fromEvidenceAtomIds: string[];
   toConceptId: ConceptId;
   secondaryConceptIds: ConceptId[];
   confidenceDelta: number;
   blockedBy?: string[];
   contradictedBy?: string[];
+}
+
+export interface UserFacingConceptOutput {
+  id: string;
+  conceptEpisodeId: string;
+  primaryOwnerConceptId: ConceptId;
+  title: string;
+  summary: string;
+  confidence: ConfidenceLevel;
+  trendLabel: TrendLabel;
+  evidenceAtomIds: string[];
+  secondaryTags: ConceptId[];
+  caveats: string[];
+  debugOnly?: unknown;
 }
